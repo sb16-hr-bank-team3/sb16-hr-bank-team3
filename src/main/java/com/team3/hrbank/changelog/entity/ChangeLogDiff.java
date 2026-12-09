@@ -1,11 +1,9 @@
 package com.team3.hrbank.changelog.entity;
 
+import com.team3.hrbank.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -16,16 +14,12 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
-        name = "change_log_diffs",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"change_log_id", "property_name"})
+    name = "change_log_diffs",
+    uniqueConstraints = @UniqueConstraint(columnNames = {"change_log_id", "property_name"})
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class ChangeLogDiff {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class ChangeLogDiff extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "change_log_id", nullable = false)
