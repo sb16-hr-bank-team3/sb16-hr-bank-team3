@@ -51,7 +51,7 @@ public class Employee extends BaseUpdatableEntity {
     @JoinColumn(name = "profile_image_id", unique = true)
     private FileMetadata profileImage;
 
-    public Employee(String name, String email, String employeeNumber, String position, LocalDate hireDate, Department department, FileMetadata profileImage, EmployeeStatus status) {
+    public Employee(String name, String email, String employeeNumber, String position, LocalDate hireDate, Department department, FileMetadata profileImage) {
         this.name = name;
         this.email = email;
         this.employeeNumber = employeeNumber;
