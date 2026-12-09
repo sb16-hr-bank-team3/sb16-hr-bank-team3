@@ -1,7 +1,7 @@
 package com.team3.hrbank.backup.entity;
 
+import com.team3.hrbank.file.entity.FileMetadata;
 import com.team3.hrbank.global.entity.BaseUpdatableEntity;
-import com.team3.hrbank.file.entity
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
