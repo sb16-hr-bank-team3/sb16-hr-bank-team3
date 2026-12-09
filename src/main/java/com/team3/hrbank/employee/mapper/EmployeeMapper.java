@@ -1,6 +1,6 @@
 package com.team3.hrbank.employee.mapper;
 
-import com.team3.hrbank.employee.dto.EmployeeDto;
+import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.entity.Employee;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

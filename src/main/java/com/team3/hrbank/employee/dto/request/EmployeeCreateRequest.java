@@ -1,4 +1,4 @@
-package com.team3.hrbank.employee.dto;
+package com.team3.hrbank.employee.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

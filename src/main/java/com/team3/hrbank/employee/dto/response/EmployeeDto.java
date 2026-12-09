@@ -1,4 +1,4 @@
-package com.team3.hrbank.employee.dto;
+package com.team3.hrbank.employee.dto.response;
 
 import com.team3.hrbank.employee.entity.EmployeeStatus;
 
