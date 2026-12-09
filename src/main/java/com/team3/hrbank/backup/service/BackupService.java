@@ -36,4 +36,14 @@ public class BackupService {
         // 마지막 백업 종료 시간 이후, 직원 변경 이력이 하나라도 존재한다면 true를 반환
         return changeLogRepository.existsByChangedAtAfter(endedAt);
     }
+
+    private Backup saveSkippedBackup(String worker) {
+        // Backup 객체 생성 (IN_PROGRESS)
+        Backup backup = new Backup(worker, Instant.now());
+
+        // skip()을 호출하여 SKIPPED로 상태 변경
+        backup.skip(Instant.now());
+
+        return backupRepository.save(backup);
+    }
 }
