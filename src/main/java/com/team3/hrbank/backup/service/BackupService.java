@@ -46,4 +46,19 @@ public class BackupService {
 
         return backupRepository.save(backup);
     }
+
+    public Backup executeBackup(String worker) {
+
+        // 백업이 필요하지 않다면
+        if (!isBackupRequired()) {
+            // SKIPPED로 상태롤 변경하여 저장합니다
+            return saveSkippedBackup(worker);
+        }
+
+        // Backup 객체를 생성합니다 (IN_PROGRESS)
+        Backup backup = new Backup(worker, Instant.now());
+
+        // IN_PROGRESS 상태의 Backup 객체를 저장합니다.
+        return backupRepository.save(backup);
+    }
 }
