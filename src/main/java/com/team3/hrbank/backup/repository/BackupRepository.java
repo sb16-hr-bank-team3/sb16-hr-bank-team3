@@ -1,8 +1,18 @@
 package com.team3.hrbank.backup.repository;
 
 import com.team3.hrbank.backup.entity.Backup;
+import com.team3.hrbank.backup.entity.BackupStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-public interface BackupRepository extends JpaRepository<Backup, Integer> {
+import java.time.Instant;
+import java.util.Optional;
 
+@Repository
+public interface BackupRepository extends JpaRepository<Backup, Long> {
+    // 특정 상태를 가진 백업 이력 중, 종료 시간이 가장 최근인 백업 하나를 조회
+    Optional<Backup> findFirstByStatusOrderByEndedAtDesc(BackupStatus status);
+
+    // 전달받은 시간 이후에 직원 변경 이력이 하나라도 존재하면 true를 반환
+    boolean existsByChangedAtAfter(Instant changedAt);
 }
