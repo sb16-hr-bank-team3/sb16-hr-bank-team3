@@ -1,3 +1,11 @@
+---
+name: 버그 수정
+about: 버그 제보 및 수정 작업
+title: "[fix] - "
+labels: ""
+assignees: ""
+---
+
 ## 작업 개요 (Description)
 
 수정할 문제와 수정이 필요한 이유를 작성합니다.
