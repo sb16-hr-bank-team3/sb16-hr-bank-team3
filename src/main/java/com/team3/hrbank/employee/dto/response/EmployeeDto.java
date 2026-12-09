@@ -11,7 +11,7 @@ public record EmployeeDto(
     String employeeNumber,
     Long departmentId,
     String departmentName,
-    String positon,
+    String position,
     LocalDate hireDate,
     EmployeeStatus status,
     Long profileImageId

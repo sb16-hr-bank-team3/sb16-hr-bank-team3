@@ -1,6 +1,7 @@
 package com.team3.hrbank.employee.service;
 
 import com.team3.hrbank.department.entity.Department;
+import com.team3.hrbank.department.repository.DepartmentRepository;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.entity.Employee;
