@@ -1,5 +1,6 @@
 package com.team3.hrbank.changelog.entity;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,8 +8,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -40,11 +44,18 @@ public class ChangeLog {
     @Column(name = "changed_at", nullable = false)
     private LocalDateTime changedAt;
 
+    @OneToMany(mappedBy = "changeLog", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ChangeLogDiff> diffs = new ArrayList<>();
+
     public ChangeLog(String employeeNumber, ChangeLogType type, String memo, String ipAddress) {
         this.employeeNumber = employeeNumber;
         this.type = type;
         this.memo = memo;
         this.ipAddress = ipAddress;
         this.changedAt = LocalDateTime.now();
+    }
+
+    public void addDiff(String propertyName, String beforeValue, String afterValue) {
+        diffs.add(new ChangeLogDiff(this, propertyName, beforeValue, afterValue));
     }
 }
