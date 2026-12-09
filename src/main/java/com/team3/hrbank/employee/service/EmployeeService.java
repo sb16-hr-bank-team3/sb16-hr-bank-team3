@@ -1,4 +1,9 @@
 package com.team3.hrbank.employee.service;
 
-public class EmployeeService {
+import com.team3.hrbank.employee.dto.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.EmployeeDto;
+import org.springframework.web.multipart.MultipartFile;
+
+public interface EmployeeService {
+    EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile);
 }
