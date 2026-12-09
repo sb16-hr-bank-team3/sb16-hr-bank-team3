@@ -50,6 +50,13 @@ public class EmployeeServiceImpl implements EmployeeService {
         return employeeMapper.toDto(employeeRepository.save(employee));
     }
 
+    @Override
+    public EmployeeDto findById(Long id) {
+        Employee employee = employeeRepository.findById(id)
+            .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
+        return employeeMapper.toDto(employee);
+    }
+
     // 사원 번호 생성 메서드 (EMP-입사연도-일련번호, 중복 체크)
     private String generateEmployeeNumber(LocalDate hireDate) {
         String employeeNumber;
