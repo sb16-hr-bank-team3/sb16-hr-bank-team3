@@ -17,13 +17,17 @@ public class Backup extends BaseUpdatableEntity {
 
     @Column(name = "worker", nullable = false)
     private String worker;
+
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
+
     @Column(name = "ended_at", nullable = true)
     private Instant endedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private BackupStatus status;
+
     @OneToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "file_id", unique = true)
     private FileMetadata file;
