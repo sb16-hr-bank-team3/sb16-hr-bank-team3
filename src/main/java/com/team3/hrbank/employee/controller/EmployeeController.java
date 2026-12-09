@@ -1,0 +1,31 @@
+package com.team3.hrbank.employee.controller;
+
+import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.employee.service.EmployeeService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@RequestMapping("/api/employees")
+@RequiredArgsConstructor
+public class EmployeeController implements EmployeeApi{
+
+    private final EmployeeService employeeService;
+
+    @Override
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<EmployeeDto> create(
+        @RequestPart("employee") @Valid EmployeeCreateRequest request,
+        @RequestPart(value = "profile", required = false) MultipartFile profile
+        ) {
+        return ResponseEntity.ok(employeeService.create(request, profile));
+    }
+}

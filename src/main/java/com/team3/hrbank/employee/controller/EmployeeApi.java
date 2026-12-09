@@ -1,0 +1,37 @@
+package com.team3.hrbank.employee.controller;
+
+import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.global.exception.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Encoding;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+
+@Tag(name = "직원 관리", description = "직원 관리 API")
+public interface EmployeeApi {
+
+    @Operation(summary = "직원 등록", description = "새로운 직원을 등록합니다.")
+    @RequestBody(content = @Content(
+        mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+        encoding = @Encoding(name = "employee", contentType = MediaType.APPLICATION_JSON_VALUE)
+    ))
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "등록 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 중복된 이메일",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "부서를 찾을 수 없음",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<EmployeeDto> create(EmployeeCreateRequest request, MultipartFile profile);
+
+}
