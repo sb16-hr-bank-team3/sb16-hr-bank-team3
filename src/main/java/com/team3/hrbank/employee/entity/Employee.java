@@ -3,7 +3,15 @@ package com.team3.hrbank.employee.entity;
 import com.team3.hrbank.department.entity.Department;
 import com.team3.hrbank.file.entity.FileMetadata;
 import com.team3.hrbank.global.entity.BaseUpdatableEntity;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -51,6 +59,6 @@ public class Employee extends BaseUpdatableEntity {
         this.hireDate = hireDate;
         this.department = department;
         this.profileImage = profileImage;
-        this.status = status;
+        this.status = EmployeeStatus.ACTIVE;
     }
 }
