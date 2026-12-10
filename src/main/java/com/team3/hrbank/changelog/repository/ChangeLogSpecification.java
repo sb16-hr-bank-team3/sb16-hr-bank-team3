@@ -6,6 +6,8 @@ import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.springframework.data.jpa.domain.Specification;
 
 // 수정 이력 목록 조회 검색 조건: 값이 들어온 조건만 AND로 묶는다
@@ -34,12 +36,14 @@ public final class ChangeLogSpecification {
                 predicates.add(cb.equal(root.get("type"), request.type()));
             }
 
-            // 이력이 생긴 시각이 기간 안에 있어야 한다
+            // 이력이 생긴 시각이 기간 안에 있어야 한다 (Instant를 서버 시간대 기준 LocalDateTime으로 바꿔 비교)
             if (request.atFrom() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), request.atFrom()));
+                LocalDateTime from = LocalDateTime.ofInstant(request.atFrom(), ZoneId.systemDefault());
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
             }
             if (request.atTo() != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), request.atTo()));
+                LocalDateTime to = LocalDateTime.ofInstant(request.atTo(), ZoneId.systemDefault());
+                predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), to));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
