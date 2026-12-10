@@ -1,6 +1,7 @@
 package com.team3.hrbank.global.exception;
 
 import java.time.Instant;
+import java.util.NoSuchElementException;
 
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.HttpStatus;
@@ -26,18 +27,18 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 찾는 데이터가 없을 때 404로 응답한다.
+     * NoSuchElementException: 조회 결과가 없음 (예: findById().orElseThrow())
+     */
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(Exception e) {
+        return buildResponse(HttpStatus.NOT_FOUND, e);
+    }
+
+    /**
      * 상태 코드와 예외로 ErrorResponse 응답을 만든다.
      * message에는 예외 메시지, details에는 예외 종류 이름을 담는다.
      */
-    private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, Exception e) {
-        ErrorResponse body = new ErrorResponse(
-            Instant.now(),
-            status.value(),
-            e.getMessage(),
-            e.getClass().getSimpleName()
-        );
-        return ResponseEntity.status(status).body(body);
-    }
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, Exception e) {
         ErrorResponse body = new ErrorResponse(
             Instant.now(),
