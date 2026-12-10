@@ -1,0 +1,37 @@
+package com.team3.hrbank.department.controller;
+
+import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
+import com.team3.hrbank.department.dto.response.DepartmentDto;
+import com.team3.hrbank.department.service.DepartmentService;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/departments")
+public class DepartmentController {
+
+    private final DepartmentService departmentService;
+
+    @PostMapping(
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<DepartmentDto> createDepartment(
+        @Valid @RequestBody DepartmentCreateRequest request
+    ) {
+
+        DepartmentDto department = departmentService.create(request);
+
+        return ResponseEntity.ok(department);
+    }
+
+}
