@@ -45,10 +45,9 @@ public class BackupController {
         @RequestParam(defaultValue = "10") int size
     ) {
 
-        // 페이지 크기의 유효성을 검증합니다.
+        // 잘못된 페이지 크기는 공통 예외 처리기를 통해 400으로 응답합니다.
         if (size < 1 || size > 100) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
+            throw new IllegalArgumentException(
                 "페이지 크기는 1 이상 100 이하여야 합니다."
             );
         }
