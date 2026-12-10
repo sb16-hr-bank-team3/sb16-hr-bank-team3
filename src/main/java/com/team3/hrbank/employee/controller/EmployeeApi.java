@@ -1,6 +1,7 @@
 package com.team3.hrbank.employee.controller;
 
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,5 +45,23 @@ public interface EmployeeApi {
                 content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<EmployeeDto> findById(@Parameter(description = "직원 ID") Long id);
+
+    @Operation(summary = "직원 수정", description = "직원 정보를 수정합니다.")
+    @RequestBody(content = @Content(
+        mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+        encoding = @Encoding(name = "employee", contentType = MediaType.APPLICATION_JSON_VALUE)
+    ))
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "수정 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 중복된 이메일",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "직원 또는 부서를 찾을 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<EmployeeDto> update(@Parameter(description = "직원 ID") Long id,
+                                       EmployeeUpdateRequest request,
+                                       MultipartFile profile);
 
 }
