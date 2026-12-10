@@ -1,5 +1,10 @@
 package com.team3.hrbank.backup.service;
 
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import com.team3.hrbank.employee.entity.Employee;
 import org.springframework.stereotype.Service;
 
@@ -82,5 +87,43 @@ public class EmployeeCsvService {
             escapeCsv(employee.getCreatedAt()),
             escapeCsv(employee.getUpdatedAt())
         );
+    }
+
+    // 직원 데이터를 저장할 임시 CSV 파일을 생성합니다.
+    public Path createCsvFile() throws IOException {
+
+        // 운영체제의 임시 디렉터리에 CSV 파일을 생성합니다.
+        // createTempFile()은 고유한 파일명을 생성하여 이름 충돌을 방지합니다.
+        Path path = Files.createTempFile("employee-backup-", ".csv");
+
+        // BufferedWriter를 사용하여 파일 쓰기 작업의 효율을 높입니다.
+        // UTF-8 인코딩을 적용하여 한글이 깨지지 않도록 합니다.
+        // try-with-resources를 사용하여 작업 종료 시 Writer를 자동으로 닫습니다.
+        try (BufferedWriter writer = Files.newBufferedWriter(
+            path, StandardCharsets.UTF_8
+        )) {
+
+            // CSV 파일의 첫 번째 행에 컬럼명을 기록합니다.
+            writer.write(CSV_HEADER);
+
+            // CSV 표준에 맞춰 줄바꿈을 기록합니다.
+            writer.write("\r\n");
+
+        } catch (IOException e) {
+
+            // 파일 쓰기에 실패하면 불완전한 임시 파일을 삭제합니다.
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException deleteException) {
+                // 파일 삭제 실패가 최초 예외를 덮어쓰지 않도록 합니다.
+                e.addSuppressed(deleteException);
+            }
+
+            // 발생한 예외를 호출한 메서드에 전달합니다.
+            throw e;
+        }
+
+        // 생성된 CSV 파일의 경로를 반환합니다.
+        return path;
     }
 }
