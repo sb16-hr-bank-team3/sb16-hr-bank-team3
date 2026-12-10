@@ -36,6 +36,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 위에서 처리하지 못한 나머지 모든 예외를 500으로 응답한다.
+     * 예상하지 못한 서버 내부 오류가 여기로 온다.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleServerError(Exception e) {
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, e);
+    }
+
+    /**
      * 상태 코드와 예외로 ErrorResponse 응답을 만든다.
      * message에는 예외 메시지, details에는 예외 종류 이름을 담는다.
      */
