@@ -35,6 +35,7 @@ public class DepartmentServiceImpl implements DepartmentService {
         Department savedDepartment = departmentRepository.save(department);
 
         // 4. Response DTO 변환 및 반환
+        // 신규 부서는 소속 직원이 없으므로 직원 수를 0으로 반환
         return departmentMapper.toDto(savedDepartment, 0L);
     }
 
