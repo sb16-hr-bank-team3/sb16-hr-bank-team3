@@ -46,6 +46,7 @@ public class ChangeLogServiceImpl implements ChangeLogService {
     @Override
     @Transactional(readOnly = true)
     public CursorPageResponse<ChangeLogDto> findAll(ChangeLogSearchRequest request) {
+        validateCursorPair(request.cursor(), request.idAfter());
         boolean sortByIp = toSortByIp(request.sortField());
         boolean asc = toAsc(request.sortDirection());
         String field = sortByIp ? "ipAddress" : "createdAt";
@@ -117,6 +118,15 @@ public class ChangeLogServiceImpl implements ChangeLogService {
             return LocalDateTime.parse(cursor);
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("커서 형식이 올바르지 않습니다: " + cursor);
+        }
+    }
+
+    // cursor와 idAfter는 한 쌍으로 받는다 (하나만 오면 정렬 값이 같은 이력이 다음 페이지에서 빠질 수 있다)
+    private void validateCursorPair(String cursor, Long idAfter) {
+        boolean hasCursor = cursor != null && !cursor.isBlank();
+        boolean hasIdAfter = idAfter != null;
+        if (hasCursor != hasIdAfter) {
+            throw new IllegalArgumentException("cursor와 idAfter는 함께 보내야 합니다.");
         }
     }
 }
