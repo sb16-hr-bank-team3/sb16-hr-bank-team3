@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 모든 컨트롤러에서 발생하는 예외를 한곳에서 처리한다.
@@ -29,8 +30,10 @@ public class GlobalExceptionHandler {
     /**
      * 찾는 데이터가 없을 때 404로 응답한다.
      * NoSuchElementException: 조회 결과가 없음 (예: findById().orElseThrow())
+     * NoResourceFoundException: 존재하지 않는 주소로 요청함
      */
-    @ExceptionHandler(NoSuchElementException.class)
+    // 404 예외들은 추후 이 핸들러에 추가할 것
+    @ExceptionHandler({NoSuchElementException.class, NoResourceFoundException.class})
     public ResponseEntity<ErrorResponse> handleNotFound(Exception e) {
         return buildResponse(HttpStatus.NOT_FOUND, e);
     }
