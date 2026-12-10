@@ -4,6 +4,7 @@ import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Encoding;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -33,5 +34,15 @@ public interface EmployeeApi {
                 content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<EmployeeDto> create(EmployeeCreateRequest request, MultipartFile profile);
+
+    @Operation(summary = "직원 상세 조회", description = "직원 상세 정보를 조회합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "404", description = "직원을 찾을 수 없음",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<EmployeeDto> findById(@Parameter(description = "직원 ID") Long id);
 
 }
