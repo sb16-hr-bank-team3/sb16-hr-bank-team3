@@ -1,0 +1,29 @@
+package com.team3.hrbank.changelog.controller;
+
+import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
+import com.team3.hrbank.changelog.dto.response.ChangeLogDto;
+import com.team3.hrbank.global.dto.CursorPageResponse;
+import com.team3.hrbank.global.exception.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.ResponseEntity;
+
+@Tag(name = "직원 정보 수정 이력 관리", description = "직원 정보 수정 이력 관리 API")
+public interface ChangeLogApi {
+
+    @Operation(summary = "직원 정보 수정 이력 목록 조회",
+        description = "직원 정보 수정 이력 목록을 조회합니다. 상세 변경 내용은 포함되지 않습니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "유효하지 않은 요청 파라미터",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<CursorPageResponse<ChangeLogDto>> findAll(@ParameterObject ChangeLogSearchRequest request);
+}
