@@ -12,3 +12,7 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+
+hrbank:
+  file:
+    storage-path: ./data/files

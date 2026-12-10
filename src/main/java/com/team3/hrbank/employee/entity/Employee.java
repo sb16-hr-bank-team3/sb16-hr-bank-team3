@@ -61,4 +61,14 @@ public class Employee extends BaseUpdatableEntity {
         this.profileImage = profileImage;
         this.status = EmployeeStatus.ACTIVE;
     }
+
+    public void update(String name, String email, Department department,
+                       String position, LocalDate hireDate, EmployeeStatus status) {
+        this.name = name;
+        this.email = email;
+        this.department = department;
+        this.position = position;
+        this.hireDate = hireDate;
+        this.status = status;
+    }
 }
