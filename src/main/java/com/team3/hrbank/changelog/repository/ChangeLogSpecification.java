@@ -2,6 +2,7 @@ package com.team3.hrbank.changelog.repository;
 
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
 import com.team3.hrbank.changelog.entity.ChangeLog;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +43,30 @@ public final class ChangeLogSpecification {
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
+    // 커서 조건: 이전 페이지 마지막 요소 다음부터 가져온다 (정렬 값이 같으면 id로 순서를 정한다)
+    public static <T extends Comparable<? super T>> Specification<ChangeLog> afterCursor(
+        String field, T cursorValue, Long idAfter, boolean asc) {
+        return (root, query, cb) -> {
+            if (cursorValue == null && idAfter == null) {
+                return cb.conjunction();
+            }
+
+            Path<Long> id = root.get("id");
+            Predicate idPassed = (idAfter == null) ? null
+                : asc ? cb.greaterThan(id, idAfter) : cb.lessThan(id, idAfter);
+            if (cursorValue == null) {
+                return idPassed;
+            }
+
+            Path<T> path = root.get(field);
+            Predicate valuePassed = asc ? cb.greaterThan(path, cursorValue) : cb.lessThan(path, cursorValue);
+            if (idPassed == null) {
+                return valuePassed;
+            }
+            return cb.or(valuePassed, cb.and(cb.equal(path, cursorValue), idPassed));
         };
     }
 
