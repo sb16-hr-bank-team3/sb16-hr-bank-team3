@@ -5,6 +5,8 @@ import java.time.Instant;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 
 /**
  * 모든 컨트롤러에서 발생하는 예외를 한곳에서 처리한다.
@@ -14,9 +16,28 @@ import org.springframework.http.ResponseEntity;
 public class GlobalExceptionHandler {
 
     /**
+     * 잘못된 요청이 들어왔을 때 400으로 응답한다.
+     * IllegalArgumentException: 값이 잘못됨
+     * MethodArgumentNotValidException: 입력값 검증(@Valid) 실패
+     */
+    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class})
+    public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
+        return buildResponse(HttpStatus.BAD_REQUEST, e);
+    }
+
+    /**
      * 상태 코드와 예외로 ErrorResponse 응답을 만든다.
      * message에는 예외 메시지, details에는 예외 종류 이름을 담는다.
      */
+    private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, Exception e) {
+        ErrorResponse body = new ErrorResponse(
+            Instant.now(),
+            status.value(),
+            e.getMessage(),
+            e.getClass().getSimpleName()
+        );
+        return ResponseEntity.status(status).body(body);
+    }
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, Exception e) {
         ErrorResponse body = new ErrorResponse(
             Instant.now(),
