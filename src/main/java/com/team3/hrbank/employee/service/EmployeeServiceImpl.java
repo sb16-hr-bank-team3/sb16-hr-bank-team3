@@ -3,6 +3,7 @@ package com.team3.hrbank.employee.service;
 import com.team3.hrbank.department.entity.Department;
 import com.team3.hrbank.department.repository.DepartmentRepository;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.entity.Employee;
 import com.team3.hrbank.employee.mapper.EmployeeMapper;
@@ -54,6 +55,32 @@ public class EmployeeServiceImpl implements EmployeeService {
     public EmployeeDto findById(Long id) {
         Employee employee = employeeRepository.findById(id)
             .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
+        return employeeMapper.toDto(employee);
+    }
+
+    @Override
+    @Transactional
+    public EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile) {
+        // 1. 직원 존재 여부 검증
+        Employee employee = employeeRepository.findById(id)
+            .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
+        // 2. 부서 존재 여부 검증
+        Department department = departmentRepository.findById(request.departmentId())
+            .orElseThrow(() -> new NoSuchElementException("부서를 찾을 수 없습니다."));
+        // 3. 본인 제외 이메일 중복 검증
+        if (employeeRepository.existsByEmailIgnoreCaseAndIdNot(request.email(), id)) {
+            throw new IllegalArgumentException("이미 사용 중인 이메일 입니다.");
+        }
+
+        employee.update(
+            request.name(),
+            request.email(),
+            department,
+            request.position(),
+            request.hireDate(),
+            request.status()
+        );
+
         return employeeMapper.toDto(employee);
     }
 
