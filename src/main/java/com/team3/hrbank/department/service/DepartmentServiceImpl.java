@@ -23,15 +23,24 @@ public class DepartmentServiceImpl implements DepartmentService {
     @Transactional
     public DepartmentDto create(DepartmentCreateRequest request) {
 
-        // 1. 부서 이름 중복 검증
-        if (departmentRepository.existsByName(request.name())) {
+        // 1. 부서 이름 앞뒤 공백 제거
+        String name = request.name().trim();
+
+        // 2. 부서 이름 중복 검증
+        if (departmentRepository.existsByName(name)) {
             throw new IllegalArgumentException("이미 존재하는 부서 이름입니다.");
         }
 
-        // 2. Request DTO를 Entity로 변환
-        Department department = departmentMapper.toEntity(request);
+        // 3. 정규화된 Request DTO 생성 및 Entity 변환
+        DepartmentCreateRequest normalizedRequest = new DepartmentCreateRequest(
+            name,
+            request.description(),
+            request.establishedDate()
+        );
 
-        // 3. 부서 데이터 저장
+        Department department = departmentMapper.toEntity(normalizedRequest);
+
+        // 4. 부서 데이터 저장
         Department savedDepartment = departmentRepository.save(department);
 
         // 4. Response DTO 변환 및 반환
