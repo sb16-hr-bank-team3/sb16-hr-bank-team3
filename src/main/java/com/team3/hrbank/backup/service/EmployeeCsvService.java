@@ -1,5 +1,6 @@
 package com.team3.hrbank.backup.service;
 
+import com.team3.hrbank.employee.entity.Employee;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -53,5 +54,33 @@ public class EmployeeCsvService {
 
         // 특수문자가 없다면 기존 문자열을 그대로 반환합니다.
         return text;
+    }
+
+    // Employee 객체 하나를 CSV 파일의 한 행으로 변환합니다.
+    private String toCsvRow(Employee employee) {
+
+        // 프로필 이미지가 없는 직원도 존재하므로
+        // NullPointerException을 방지하기 위해 null 여부를 확인합니다.
+        Long profileImageId = employee.getProfileImage() == null
+            ? null
+            : employee.getProfileImage().getId();
+
+        // 각 필드를 escapeCsv()로 변환하여 특수문자와 null을 처리합니다.
+        // String.join()을 사용하여 각 값을 쉼표로 연결합니다.
+        // CSV_HEADER에서 정의한 컬럼 순서와 반드시 일치해야 합니다.
+        return String.join(",",
+            escapeCsv(employee.getId()),
+            escapeCsv(employee.getEmployeeNumber()),
+            escapeCsv(employee.getName()),
+            escapeCsv(employee.getEmail()),
+            escapeCsv(employee.getDepartment().getId()),
+            escapeCsv(employee.getDepartment().getName()),
+            escapeCsv(employee.getPosition()),
+            escapeCsv(employee.getHireDate()),
+            escapeCsv(employee.getStatus()),
+            escapeCsv(profileImageId),
+            escapeCsv(employee.getCreatedAt()),
+            escapeCsv(employee.getUpdatedAt())
+        );
     }
 }
