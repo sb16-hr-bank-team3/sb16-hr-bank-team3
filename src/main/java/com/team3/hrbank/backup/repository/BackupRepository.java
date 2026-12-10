@@ -5,7 +5,6 @@ import com.team3.hrbank.backup.entity.BackupStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import java.time.Instant;
 import java.util.Optional;
 
 @Repository
@@ -15,4 +14,7 @@ public interface BackupRepository extends JpaRepository<Backup, Long> {
 
     // 전달받은 시간 이후에 직원 변경 이력이 하나라도 존재하면 true를 반환
     // boolean existsByCreatedAtAfter(Instant changedAt);
+
+    // 특정 상태 (IN_PROGRESS, COMPLETED, SKIPPED, FAILED)
+    boolean existsByStatus(BackupStatus status);
 }
