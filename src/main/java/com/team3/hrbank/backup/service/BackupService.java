@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
@@ -20,6 +19,7 @@ import java.util.Optional;
 public class BackupService {
     private final BackupRepository backupRepository;
     private final ChangeLogRepository changeLogRepository;
+    private final BackupHistoryService backupHistoryService;
 
     private Optional<Backup> findLatestCompletedBackup() {
         return backupRepository
@@ -52,11 +52,14 @@ public class BackupService {
         // skip()을 호출하여 SKIPPED로 상태 변경
         backup.skip(Instant.now());
 
-        return backupRepository.save(backup);
+        return backupHistoryService.save(backup);
     }
 
     // synchronized는 여러 스레드가 동일한 객체의 특정 메서드에 동시에 접근하지 못하도록 제어합니다.
     public synchronized Backup executeBackup(String worker) {
+
+        // 진행 중인 백업이 존재하는지 검증합니다.
+        validateNoBackupInProgress();
 
         // 백업이 필요하지 않다면
         if (!isBackupRequired()) {
@@ -68,7 +71,7 @@ public class BackupService {
         Backup backup = new Backup(worker, Instant.now());
 
         // IN_PROGRESS 상태의 Backup 객체를 저장합니다.
-        return backupRepository.save(backup);
+        return backupHistoryService.save(backup);
     }
 
     // 진행중인 백업이 존재하는지 확인합니다.
