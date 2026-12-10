@@ -47,6 +47,10 @@ public interface EmployeeApi {
     ResponseEntity<EmployeeDto> findById(@Parameter(description = "직원 ID") Long id);
 
     @Operation(summary = "직원 수정", description = "직원 정보를 수정합니다.")
+    @RequestBody(content = @Content(
+        mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+        encoding = @Encoding(name = "employee", contentType = MediaType.APPLICATION_JSON_VALUE)
+    ))
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "수정 성공"),
         @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 중복된 이메일",
