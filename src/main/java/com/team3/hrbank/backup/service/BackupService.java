@@ -8,6 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 
 @Service
@@ -34,7 +37,10 @@ public class BackupService {
         Instant endedAt = latestBackup.get().getEndedAt();
 
         // 마지막 백업 종료 시간 이후, 직원 변경 이력이 하나라도 존재한다면 true를 반환
-        return changeLogRepository.existsByChangedAtAfter(endedAt);
+        // return changeLogRepository.existsByChangedAtAfter(endedAt);
+        return changeLogRepository.existsByCreatedAtAfter(
+            LocalDateTime.ofInstant(endedAt, ZoneId.systemDefault())
+        );
     }
 
     private Backup saveSkippedBackup(String worker) {
