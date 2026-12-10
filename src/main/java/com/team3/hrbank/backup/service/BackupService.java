@@ -63,7 +63,7 @@ public class BackupService {
 
         // 백업이 필요하지 않다면
         if (!isBackupRequired()) {
-            // SKIPPED로 상태롤 변경하여 저장합니다
+            // SKIPPED로 상태를 변경하여 저장합니다
             return saveSkippedBackup(worker);
         }
 
