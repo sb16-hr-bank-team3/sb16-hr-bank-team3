@@ -5,7 +5,9 @@ import com.team3.hrbank.backup.entity.BackupStatus;
 import com.team3.hrbank.backup.repository.BackupRepository;
 import com.team3.hrbank.changelog.repository.ChangeLogRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,7 +55,8 @@ public class BackupService {
         return backupRepository.save(backup);
     }
 
-    public Backup executeBackup(String worker) {
+    // synchronized는 여러 스레드가 동일한 객체의 특정 메서드에 동시에 접근하지 못하도록 제어합니다.
+    public synchronized Backup executeBackup(String worker) {
 
         // 백업이 필요하지 않다면
         if (!isBackupRequired()) {
@@ -66,5 +69,16 @@ public class BackupService {
 
         // IN_PROGRESS 상태의 Backup 객체를 저장합니다.
         return backupRepository.save(backup);
+    }
+
+    // 진행중인 백업이 존재하는지 확인합니다.
+    private void validateNoBackupInProgress() {
+
+        if (backupRepository.existsByStatus(BackupStatus.IN_PROGRESS)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "이미 진행 중인 백업이 있습니다."
+            );
+        }
     }
 }
