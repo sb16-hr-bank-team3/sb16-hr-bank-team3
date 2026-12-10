@@ -12,6 +12,6 @@ public interface DepartmentMapper {
 
     Department toEntity(DepartmentCreateRequest request);
 
-    @Mapping(target = "employeeCount", source = "employeeCount")
+    @Mapping(source = "employeeCount", target = "employeeCount")
     DepartmentDto toDto(Department department, Long employeeCount);
 }
