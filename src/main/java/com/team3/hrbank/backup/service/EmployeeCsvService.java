@@ -5,12 +5,22 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+
 import com.team3.hrbank.employee.entity.Employee;
+import com.team3.hrbank.employee.repository.EmployeeRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 // 직원 데이터의 CSV 변환 및 파일 생성을 담당하는 서비스
 public class EmployeeCsvService {
+    private final EmployeeRepository employeeRepository;
+
+    // 한 번에 조회할 최대 직원 수를 정의합니다.
+    private static final int BATCH_SIZE = 1000;
 
     // CSV 파일의 첫 번째 행에 들어갈 컬럼명을 정의합니다.
     // static final을 사용하여 클래스 수준의 변경 불가능한 상수로 관리합니다.
@@ -89,33 +99,32 @@ public class EmployeeCsvService {
         );
     }
 
-    // 직원 데이터를 저장할 임시 CSV 파일을 생성합니다.
+    // 전체 직원 데이터를 포함하는 임시 CSV 파일을 생성합니다.
     public Path createCsvFile() throws IOException {
 
-        // 운영체제의 임시 디렉터리에 CSV 파일을 생성합니다.
-        // createTempFile()은 고유한 파일명을 생성하여 이름 충돌을 방지합니다.
+        // 고유한 이름을 가진 임시 CSV 파일을 생성합니다.
         Path path = Files.createTempFile("employee-backup-", ".csv");
 
-        // BufferedWriter를 사용하여 파일 쓰기 작업의 효율을 높입니다.
-        // UTF-8 인코딩을 적용하여 한글이 깨지지 않도록 합니다.
-        // try-with-resources를 사용하여 작업 종료 시 Writer를 자동으로 닫습니다.
+        // UTF-8 인코딩으로 파일을 작성하고 Writer를 자동으로 닫습니다.
         try (BufferedWriter writer = Files.newBufferedWriter(
             path, StandardCharsets.UTF_8
         )) {
 
-            // CSV 파일의 첫 번째 행에 컬럼명을 기록합니다.
+            // CSV 헤더를 기록합니다.
             writer.write(CSV_HEADER);
-
-            // CSV 표준에 맞춰 줄바꿈을 기록합니다.
             writer.write("\r\n");
 
-        } catch (IOException e) {
+            // 직원 데이터를 1,000명씩 조회하여 CSV 파일에 기록합니다.
+            writeEmployeeRows(writer);
 
-            // 파일 쓰기에 실패하면 불완전한 임시 파일을 삭제합니다.
+        } catch (IOException | RuntimeException e) {
+
+            // 파일 쓰기 또는 DB 조회에 실패하면 임시 파일을 삭제합니다.
             try {
                 Files.deleteIfExists(path);
             } catch (IOException deleteException) {
-                // 파일 삭제 실패가 최초 예외를 덮어쓰지 않도록 합니다.
+
+                // 파일 삭제 실패로 인해 최초 예외가 사라지지 않도록 합니다.
                 e.addSuppressed(deleteException);
             }
 
@@ -125,5 +134,41 @@ public class EmployeeCsvService {
 
         // 생성된 CSV 파일의 경로를 반환합니다.
         return path;
+    }
+
+    // 전체 직원 데이터를 분할 조회하여 CSV 파일에 순차적으로 기록합니다.
+    private void writeEmployeeRows(BufferedWriter writer) throws IOException {
+
+        // 자동 생성되는 직원 ID는 양수이므로 0부터 조회를 시작합니다.
+        Long lastId = 0L;
+
+        while (true) {
+
+            // 마지막으로 조회한 직원 ID를 기준으로
+            // 최대 1,000명의 직원 데이터를 조회합니다.
+            List<Employee> employees =
+                employeeRepository.findAllByIdGreaterThanOrderByIdAsc(
+                    lastId,
+                    PageRequest.of(0, BATCH_SIZE)
+                );
+
+            // 더 이상 조회할 직원이 없다면 반복문을 종료합니다.
+            if (employees.isEmpty()) {
+                break;
+            }
+
+            // 조회한 직원 데이터를 한 행씩 CSV 파일에 기록합니다.
+            for (Employee employee : employees) {
+
+                writer.write(toCsvRow(employee));
+
+                // CSV 형식에 맞게 줄바꿈을 기록합니다.
+                writer.write("\r\n");
+            }
+
+            // 마지막 직원의 ID를 다음 조회의 커서로 설정합니다.
+            // 이전에 조회한 직원을 다시 조회하지 않도록 합니다.
+            lastId = employees.get(employees.size() - 1).getId();
+        }
     }
 }

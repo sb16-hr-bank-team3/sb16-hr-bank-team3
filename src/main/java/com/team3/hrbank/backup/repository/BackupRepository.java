@@ -22,11 +22,9 @@ public interface BackupRepository extends JpaRepository<Backup, Long> {
     // 특정 상태 (IN_PROGRESS, COMPLETED, SKIPPED, FAILED)
     boolean existsByStatus(BackupStatus status);
 
-    // 마지막으로 조회한 직원 ID보다 큰 ID를 가진 직원들을 조회합니다.
-    // ID 오름차순으로 정렬하여 다음 조회에서 중복이나 누락을 방지합니다.
-    // Pageable을 사용하여 한 번에 조회할 데이터 개수를 제한합니다.
-    // EntityGraph를 사용하여 부서 정보를 함께 조회하고 N+1 문제를 방지합니다.
-    @EntityGraph(attributePaths = "department")
+    // 부서와 프로필 이미지 정보를 함께 조회하여
+    // 지연 로딩 문제 및 N+1 문제를 방지합니다.
+    @EntityGraph(attributePaths = {"department", "profileImage"})
     List<Employee> findAllByIdGreaterThanOrderByIdAsc(
         Long lastId,
         Pageable pageable
