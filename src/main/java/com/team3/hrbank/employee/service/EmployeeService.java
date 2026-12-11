@@ -1,5 +1,6 @@
 package com.team3.hrbank.employee.service;
 
+import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
@@ -12,4 +13,5 @@ public interface EmployeeService {
     EmployeeDto findById(Long id);
     EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile);
     CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request);
+    long count(EmployeeCountRequest request);
 }

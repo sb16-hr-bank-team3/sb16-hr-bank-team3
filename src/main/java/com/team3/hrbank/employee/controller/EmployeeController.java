@@ -1,5 +1,6 @@
 package com.team3.hrbank.employee.controller;
 
+import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
@@ -37,13 +38,13 @@ public class EmployeeController implements EmployeeApi{
     }
 
     @Override
-    @GetMapping("{id}")
+    @GetMapping("/{id}")
     public ResponseEntity<EmployeeDto> findById(@PathVariable Long id) {
         return ResponseEntity.ok(employeeService.findById(id));
     }
 
     @Override
-    @PatchMapping(value = "{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PatchMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<EmployeeDto> update(
         @PathVariable Long id,
         @RequestPart("employee") @Valid EmployeeUpdateRequest request,
@@ -57,5 +58,12 @@ public class EmployeeController implements EmployeeApi{
     public ResponseEntity<CursorPageResponse<EmployeeDto>> findAll(
         @Valid @ModelAttribute EmployeeSearchRequest request) {
         return ResponseEntity.ok(employeeService.findAll(request));
+    }
+
+    @Override
+    @GetMapping("/count")
+    public ResponseEntity<Long> count(
+        @Valid @ModelAttribute EmployeeCountRequest request) {
+        return ResponseEntity.ok(employeeService.count(request));
     }
 }

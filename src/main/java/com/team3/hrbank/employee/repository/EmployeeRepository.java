@@ -15,6 +15,11 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByEmployeeNumber(String employeeNumber);
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+    long countByStatusInAndHireDateBetween(
+      Collection<EmployeeStatus> statuses,
+      LocalDate fromDate,
+      LocalDate toDate
+    );
 
     // 직원 목록 검색: 값이 null인 조건은 통과시키고, 값이 있는 조건만 검사한다
     // 부서는 JOIN FETCH로 같이 가져와 N+1을 막는다

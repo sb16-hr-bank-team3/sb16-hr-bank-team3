@@ -2,6 +2,7 @@ package com.team3.hrbank.employee.service;
 
 import com.team3.hrbank.department.entity.Department;
 import com.team3.hrbank.department.repository.DepartmentRepository;
+import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
@@ -109,6 +110,27 @@ public class EmployeeServiceImpl implements EmployeeService {
             page.getTotalElements(),    //조건에 맞는 전체 인원
             page.hasNext()              //다음 페이지 여부
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long count(EmployeeCountRequest request) {
+        LocalDate fromDate = request.fromDate() != null ? request.fromDate() : MIN_HIRE_DATE;
+
+        LocalDate toDate;
+        if (request.toDate() != null) {
+            toDate = request.toDate();
+        } else if (request.fromDate() != null) {
+            toDate = LocalDate.now();
+        } else {
+            toDate = MAX_HIRE_DATE;
+        }
+
+        List<EmployeeStatus> statuses = request.status() != null
+            ? List.of(request.status())
+            : List.of(EmployeeStatus.values());
+
+        return employeeRepository.countByStatusInAndHireDateBetween(statuses, fromDate, toDate);
     }
 
     @Override
