@@ -30,7 +30,7 @@ public interface DepartmentMapper {
         // PATCH 부분 수정: 요청 필드가 null이면 기존 값을 유지
         department.update(
             request.name() != null
-                ? request.name() : department.getName(),
+                ? request.name().trim() : department.getName(),
 
             request.description() != null
                 ? request.description() : department.getDescription(),
