@@ -2,6 +2,7 @@ package com.team3.hrbank.employee.dto.request;
 
 import com.team3.hrbank.employee.entity.EmployeeStatus;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -43,12 +44,15 @@ public record EmployeeSearchRequest (
 
     @Parameter(description = "페이지 크기 (기본값: 10)")
     @Min(1) @Max(100)
+    @Schema(defaultValue = "10")
     Integer size,
 
     @Parameter(description = "정렬 필드 (name, employeeNumber, hireDate)")
+    @Schema(defaultValue = "name")
     String sortField,
 
     @Parameter(description = "정렬 방향 (asc 또는 desc, 기본값: asc)")
+    @Schema(defaultValue = "asc")
     String sortDirection
 
 ) {
