@@ -1,0 +1,67 @@
+package com.team3.hrbank.employee.dto.request;
+
+import com.team3.hrbank.employee.entity.EmployeeStatus;
+import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+
+public record EmployeeSearchRequest (
+
+    // Swagger API 문서를 참고하여 반영함
+    @Parameter(description = "직원 이름 또는 이메일")
+    String nameOrEmail,
+
+    @Parameter(description = "사원 번호")
+    String employeeNumber,
+
+    @Parameter(description = "부서 이름")
+    String departmentName,
+
+    @Parameter(description = "직함")
+    String position,
+
+    @Parameter(description = "입사일 시작")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    LocalDate hireDateFrom,
+
+    @Parameter(description = "입사일 종료")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    LocalDate hireDateTo,
+
+    @Parameter(description = "상태 (재직중, 휴직중, 퇴사")
+    EmployeeStatus status,
+
+    @Parameter(description = "이전 페이지 마지막 요소 ID")
+    Long idAfter,
+
+    @Parameter(description = "커서 (다음 페이지 시작점)")
+    String cursor,
+
+    @Parameter(description = "페이지 크기 (기본값: 10)")
+    @Min(1)
+    Integer size,
+
+    @Parameter(description = "정렬 필드 (name, employeeNumber, hireDate)")
+    String sortField,
+
+    @Parameter(description = "정렬 방향 (asc 또는 desc, 기본값: asc)")
+    String sortDirection
+
+) {
+
+    // 기본값 설정
+    public EmployeeSearchRequest {
+        if (size == null) {
+            size = 10;
+        }
+        if (sortField == null || sortField.isBlank()) {
+            sortField = "name";
+        }
+        if (sortDirection == null || sortDirection.isBlank()) {
+            sortDirection = "asc";
+        }
+    }
+}
