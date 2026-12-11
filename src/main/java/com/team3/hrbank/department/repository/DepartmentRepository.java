@@ -2,6 +2,8 @@ package com.team3.hrbank.department.repository;
 
 import com.team3.hrbank.department.entity.Department;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface DepartmentRepository extends JpaRepository<Department, Long> {
 
@@ -10,4 +12,12 @@ public interface DepartmentRepository extends JpaRepository<Department, Long> {
 
     // 부서 수정 시 자기 자신을 제외한 이름 중복 조회
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+
+    // 해당 부서의 소속 직원 수 조회
+    @Query("""
+        SELECT COUNT(e)
+        FROM Employee e
+        WHERE e.department.id = :departmentId
+        """)
+    long countEmployeesByDepartmentId(@Param("departmentId") Long departmentId);
 }
