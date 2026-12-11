@@ -1,0 +1,42 @@
+package com.team3.hrbank.backup.controller;
+
+import com.team3.hrbank.backup.dto.BackupDto;
+import com.team3.hrbank.backup.dto.BackupSearchRequest;
+import com.team3.hrbank.global.dto.CursorPageResponse;
+import com.team3.hrbank.global.exception.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springdoc.core.annotations.ParameterObject;
+
+@Tag(name = "데이터 백업", description = "데이터 백업 관리 API")
+public interface BackupApi {
+
+    @Operation(summary = "데이터 백업", description = "데이터 백업을 실행합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "백업 요청 성공"),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    BackupDto createBackup(
+        @Parameter(hidden = true) HttpServletRequest request
+    );
+
+    @Operation(summary = "백업 이력 목록 조회", description = "검색 조건에 해당하는 백업 이력을 조회합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    CursorPageResponse<BackupDto> getAllBackups(
+        @ParameterObject BackupSearchRequest request,
+        @Parameter(description = "페이지 크기 (기본값: 10, 최대: 100)") int size
+    );
+}
