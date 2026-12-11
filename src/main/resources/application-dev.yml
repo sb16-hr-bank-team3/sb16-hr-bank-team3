@@ -6,3 +6,13 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+    # Hibernate 테이블 생성 및 갱신 이후 SQL 스크립트 실행
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      mode: always
+
+      # PostgreSQL 전용 스키마 실행
+      schema-locations: classpath:schema-postgresql.sql
