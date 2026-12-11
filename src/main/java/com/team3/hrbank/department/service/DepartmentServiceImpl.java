@@ -1,3 +1,4 @@
+
 package com.team3.hrbank.department.service;
 
 import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
@@ -34,8 +35,8 @@ public class DepartmentServiceImpl implements DepartmentService {
         // 1. 부서 이름 앞뒤 공백 제거
         String name = request.name().trim();
 
-        // 2. 부서 이름 중복 검증
-        if (departmentRepository.existsByName(name)) {
+        // 2. 부서 이름 중복 검증 (대소문자 구분 없이)
+        if (departmentRepository.existsByNameIgnoreCase(name)) {
             throw new IllegalArgumentException(DUPLICATE_NAME_MESSAGE);
         }
 
@@ -85,9 +86,9 @@ public class DepartmentServiceImpl implements DepartmentService {
                 // PostgreSQL UNIQUE 위반 코드 및 부서명 제약조건 확인
                 return UNIQUE_VIOLATION_CODE.equals(violation.getSQLState())
                     && (
-                    DEPARTMENT_NAME_CONSTRAINT.equals(constraintName)
-                        || DEPARTMENT_NAME_CI_CONSTRAINT.equals(constraintName)
-                );
+                        DEPARTMENT_NAME_CONSTRAINT.equals(constraintName)
+                            || DEPARTMENT_NAME_CI_CONSTRAINT.equals(constraintName)
+                    );
             }
 
             cause = cause.getCause();
@@ -95,5 +96,4 @@ public class DepartmentServiceImpl implements DepartmentService {
 
         return false;
     }
-
 }
