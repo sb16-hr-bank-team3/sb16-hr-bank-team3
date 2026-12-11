@@ -2,6 +2,7 @@ package com.team3.hrbank.changelog.repository;
 
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
 import com.team3.hrbank.changelog.entity.ChangeLog;
+import com.team3.hrbank.changelog.entity.ChangeLogType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -17,6 +18,9 @@ public final class ChangeLogSpecification {
     }
 
     public static Specification<ChangeLog> search(ChangeLogSearchRequest request) {
+        // 유형은 쿼리 실행 전에 미리 바꿔 둔다 (잘못된 값이면 여기서 바로 400)
+        ChangeLogType type = toType(request.type());
+
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -31,9 +35,9 @@ public final class ChangeLogSpecification {
                 predicates.add(cb.like(root.get("ipAddress"), "%" + request.ipAddress() + "%"));
             }
 
-            // 유형은 정확히 일치해야 한다
-            if (request.type() != null) {
-                predicates.add(cb.equal(root.get("type"), request.type()));
+            // 유형은 정확히 일치해야 한다 (비어 있거나 ALL이면 전체 조회)
+            if (type != null) {
+                predicates.add(cb.equal(root.get("type"), type));
             }
 
             // 이력이 생긴 시각이 기간 안에 있어야 한다 (Instant를 서버 시간대 기준 LocalDateTime으로 바꿔 비교)
@@ -72,6 +76,18 @@ public final class ChangeLogSpecification {
             }
             return cb.or(valuePassed, cb.and(cb.equal(path, cursorValue), idPassed));
         };
+    }
+
+    // 문자열 유형을 enum으로 바꾼다 (비어 있거나 ALL이면 null, 그 밖의 잘못된 값이면 예외)
+    private static ChangeLogType toType(String type) {
+        if (!hasText(type) || "ALL".equalsIgnoreCase(type)) {
+            return null;
+        }
+        try {
+            return ChangeLogType.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("유형은 CREATED, UPDATED, DELETED 중 하나여야 합니다: " + type);
+        }
     }
 
     private static boolean hasText(String value) {
