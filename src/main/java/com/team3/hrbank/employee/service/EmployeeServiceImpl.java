@@ -7,6 +7,7 @@ import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.entity.Employee;
+import com.team3.hrbank.employee.entity.EmployeeStatus;
 import com.team3.hrbank.employee.mapper.EmployeeMapper;
 import com.team3.hrbank.employee.repository.EmployeeRepository;
 import com.team3.hrbank.global.dto.CursorPageResponse;
@@ -34,6 +35,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final EmployeeMapper employeeMapper;
     // 정렬 가능한 필드 하나로 묶기 (API 문서 기준)
     private static final Set<String> SORT_FIELDS = Set.of("name", "employeeNumber", "hireDate");
+    private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
+    private static final LocalDate MAX_HIRE_DATE = LocalDate.of(9999, 12, 31);
 
     @Override
     @Transactional
@@ -76,6 +79,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         Pageable pageable = PageRequest.of(0, request.size(), sort);
 
         // 2. 검색 조건으로 조회하기
+        LocalDate hireDateFrom = request.hireDateFrom() != null ? request.hireDateFrom() : MIN_HIRE_DATE;
+        LocalDate hireDateTo = request.hireDateTo() != null ? request.hireDateTo() : MAX_HIRE_DATE;
+        List<EmployeeStatus> statuses = request.status() != null
+            ? List.of(request.status())
+            : List.of(EmployeeStatus.values());
+
         Page<Employee> page = employeeRepository.search(
             emptyToNull(request.nameOrEmail()),
             emptyToNull(request.employeeNumber()),
@@ -83,7 +92,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             emptyToNull(request.position()),
             request.hireDateFrom(),
             request.hireDateTo(),
-            request.status(),
+            statuses,
             pageable
         );
 

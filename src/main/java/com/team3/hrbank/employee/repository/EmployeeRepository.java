@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     boolean existsByEmailIgnoreCase(String email);
@@ -17,40 +18,36 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     // 직원 목록 검색: 값이 null인 조건은 통과시키고, 값이 있는 조건만 검사한다
     // 부서는 JOIN FETCH로 같이 가져와 N+1을 막는다
-    @Query(
-        value = """
-            SELECT e FROM Employee e
-            JOIN FETCH e.department d
-            WHERE (:nameOrEmail IS NULL
-                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.name)) > 0
-                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.email)) > 0)
-                    AND (:employeeNumber IS NULL
-                        OR LOCATE(LOWER(:employeeNumber), LOWER(e.employeeNumber)) > 0)
-                    AND (:departmentName IS NULL
-                        OR LOCATE(LOWER(:departmentName), LOWER(d.name)) > 0)
-                    AND (:position IS NULL
-                        OR LOCATE(LOWER(:position), LOWER(e.position)) > 0)
-                    AND (:hireDateFrom IS NULL OR e.hireDate >= :hireDateFrom)
-                    AND (:hireDateTo IS NULL OR e.hireDate <= :hireDateTo)
-                    AND (:status IS NULL OR e.status = :status)
-            """,
+    @Query(value = """
+        SELECT e FROM Employee e
+        JOIN FETCH e.department d
+        WHERE (CAST(:nameOrEmail AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:nameOrEmail AS String)), LOWER(e.name)) > 0
+               OR LOCATE(LOWER(CAST(:nameOrEmail AS String)), LOWER(e.email)) > 0)
+          AND (CAST(:employeeNumber AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:employeeNumber AS String)), LOWER(e.employeeNumber)) > 0)
+          AND (CAST(:departmentName AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:departmentName AS String)), LOWER(d.name)) > 0)
+          AND (CAST(:position AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:position AS String)), LOWER(e.position)) > 0)
+          AND e.hireDate BETWEEN :hireDateFrom AND :hireDateTo
+          AND e.status IN :statuses
+        """,
         countQuery = """
-            SELECT e FROM Employee e
-            JOIN FETCH e.department d
-            WHERE (:nameOrEmail IS NULL
-                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.name)) > 0
-                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.email)) > 0)
-                    AND (:employeeNumber IS NULL
-                        OR LOCATE(LOWER(:employeeNumber), LOWER(e.employeeNumber)) > 0)
-                    AND (:departmentName IS NULL
-                        OR LOCATE(LOWER(:departmentName), LOWER(d.name)) > 0)
-                    AND (:position IS NULL
-                        OR LOCATE(LOWER(:position), LOWER(e.position)) > 0)
-                    AND (:hireDateFrom IS NULL OR e.hireDate >= :hireDateFrom)
-                    AND (:hireDateTo IS NULL OR e.hireDate <= :hireDateTo)
-                    AND (:status IS NULL OR e.status = :status)
-            """
-    )
+        SELECT COUNT(e) FROM Employee e
+        JOIN e.department d
+        WHERE (CAST(:nameOrEmail AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:nameOrEmail AS String)), LOWER(e.name)) > 0
+               OR LOCATE(LOWER(CAST(:nameOrEmail AS String)), LOWER(e.email)) > 0)
+          AND (CAST(:employeeNumber AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:employeeNumber AS String)), LOWER(e.employeeNumber)) > 0)
+          AND (CAST(:departmentName AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:departmentName AS String)), LOWER(d.name)) > 0)
+          AND (CAST(:position AS String) IS NULL
+               OR LOCATE(LOWER(CAST(:position AS String)), LOWER(e.position)) > 0)
+          AND e.hireDate BETWEEN :hireDateFrom AND :hireDateTo
+          AND e.status IN :statuses
+        """)
     Page<Employee> search(
         @Param("nameOrEmail") String nameOrEmail,
         @Param("employeeNumber") String employeeNumber,
@@ -58,7 +55,7 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
         @Param("position") String position,
         @Param("hireDateFrom") LocalDate hireDateFrom,
         @Param("hireDateTo") LocalDate hireDateTo,
-        @Param("status") EmployeeStatus status,
+        @Param("statuses") Collection<EmployeeStatus> statuses,
         Pageable pageable
     );
 }
