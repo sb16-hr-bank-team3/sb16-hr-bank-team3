@@ -1,14 +1,17 @@
 package com.team3.hrbank.employee.controller;
 
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.service.EmployeeService;
+import com.team3.hrbank.global.dto.CursorPageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,5 +50,12 @@ public class EmployeeController implements EmployeeApi{
         @RequestPart(value = "profile", required = false) MultipartFile profile
     ) {
         return ResponseEntity.ok(employeeService.update(id, request, profile));
+    }
+
+    @Override
+    @GetMapping
+    public ResponseEntity<CursorPageResponse<EmployeeDto>> findAll(
+        @Valid @ModelAttribute EmployeeSearchRequest request) {
+        return ResponseEntity.ok(employeeService.findAll(request));
     }
 }

@@ -1,8 +1,10 @@
 package com.team3.hrbank.employee.controller;
 
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
@@ -63,5 +66,15 @@ public interface EmployeeApi {
     ResponseEntity<EmployeeDto> update(@Parameter(description = "직원 ID") Long id,
                                        EmployeeUpdateRequest request,
                                        MultipartFile profile);
+
+    @Operation(summary = "직원 목록 조회", description = "직원 목록을 조회합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<CursorPageResponse<EmployeeDto>> findAll(@ParameterObject EmployeeSearchRequest request);
 
 }
