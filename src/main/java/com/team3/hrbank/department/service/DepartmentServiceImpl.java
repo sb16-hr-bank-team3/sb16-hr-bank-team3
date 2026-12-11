@@ -1,4 +1,3 @@
-
 package com.team3.hrbank.department.service;
 
 import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
@@ -125,6 +124,23 @@ public class DepartmentServiceImpl implements DepartmentService {
             departmentRepository.countEmployeesByDepartmentId(id);
 
         // 6. Response DTO 변환 및 반환
+        return departmentMapper.toDto(department, employeeCount);
+    }
+
+    @Override
+    public DepartmentDto findById(Long id) {
+
+        // 1. 조회 대상 부서 조회 및 존재 여부 검증
+        Department department = departmentRepository.findById(id)
+            .orElseThrow(() ->
+                new NoSuchElementException("존재하지 않는 부서입니다.")
+            );
+
+        // 2. 해당 부서의 소속 직원 수 조회 (퇴사자 제외)
+        long employeeCount =
+            departmentRepository.countEmployeesByDepartmentId(id);
+
+        // 3. Response DTO 변환 및 반환
         return departmentMapper.toDto(department, employeeCount);
     }
 

@@ -10,4 +10,5 @@ public interface DepartmentService {
 
     DepartmentDto update(Long id, DepartmentUpdateRequest request);
 
+    DepartmentDto findById(Long id);
 }
