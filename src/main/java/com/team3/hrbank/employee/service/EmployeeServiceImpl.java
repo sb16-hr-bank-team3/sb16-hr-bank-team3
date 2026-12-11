@@ -70,11 +70,6 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     public CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request) {
-        // 0. 입사일 범위 검증: 시작일이 종료일보다 늦으면 잘못된 요청 (← 새로 추가)
-        if (request.hireDateFrom() != null && request.hireDateTo() != null
-            && request.hireDateFrom().isAfter(request.hireDateTo())) {
-            throw new IllegalArgumentException("입사일 시작일은 종료일보다 늦을 수 없습니다.");
-        }
 
         // 1. 정렬 기준 만들기
         Sort sort = createSort(request.sortField(), request.sortDirection());

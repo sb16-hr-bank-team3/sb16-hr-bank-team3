@@ -2,6 +2,7 @@ package com.team3.hrbank.employee.dto.request;
 
 import com.team3.hrbank.employee.entity.EmployeeStatus;
 import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -41,7 +42,7 @@ public record EmployeeSearchRequest (
     String cursor,
 
     @Parameter(description = "페이지 크기 (기본값: 10)")
-    @Min(1)
+    @Min(1) @Max(100)
     Integer size,
 
     @Parameter(description = "정렬 필드 (name, employeeNumber, hireDate)")
@@ -63,5 +64,14 @@ public record EmployeeSearchRequest (
         if (sortDirection == null || sortDirection.isBlank()) {
             sortDirection = "asc";
         }
+    }
+
+    // 입사일 범위 검증
+    @AssertTrue(message = "입사일 시작일은 종료일보다 늦을 수 없습니다.")
+    public boolean isHireDateRangeValid() {
+        if (hireDateFrom == null || hireDateTo == null) {
+            return true;
+        }
+        return !hireDateFrom.isAfter(hireDateTo);
     }
 }
