@@ -1,20 +1,10 @@
 package com.team3.hrbank.backup.service;
 
 import com.team3.hrbank.backup.entity.Backup;
-import com.team3.hrbank.backup.repository.BackupRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
-@Service
-@RequiredArgsConstructor
-public class BackupHistoryService {
+// 백업 이력 관리 서비스의 기능을 정의합니다.
+public interface BackupHistoryService {
 
-    private final BackupRepository backupRepository;
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Backup save(Backup backup) {
-        return backupRepository.save(backup);
-    }
+    // 백업 이력을 저장하고 저장된 엔티티를 반환합니다.
+    Backup save(Backup backup);
 }
