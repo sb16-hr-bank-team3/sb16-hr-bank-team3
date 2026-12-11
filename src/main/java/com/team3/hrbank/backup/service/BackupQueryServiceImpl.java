@@ -1,13 +1,17 @@
 package com.team3.hrbank.backup.service;
 
-import com.team3.hrbank.backup.dto.response.BackupDto;
 import com.team3.hrbank.backup.dto.request.BackupSearchRequest;
+import com.team3.hrbank.backup.dto.request.BackupSortRequest;
+import com.team3.hrbank.backup.dto.response.BackupDto;
+import com.team3.hrbank.backup.entity.Backup;
 import com.team3.hrbank.backup.mapper.BackupMapper;
 import com.team3.hrbank.backup.repository.BackupRepository;
 import com.team3.hrbank.backup.repository.BackupSpecification;
+import com.team3.hrbank.backup.repository.BackupSortSpecification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,18 +23,22 @@ public class BackupQueryServiceImpl implements BackupQueryService {
     private final BackupRepository backupRepository;
     private final BackupMapper backupMapper;
 
-    // 검색 조건에 해당하는 백업 이력을 조회합니다.
     @Override
     public Page<BackupDto> findAll(
         BackupSearchRequest request,
+        BackupSortRequest sortRequest,
         Pageable pageable
     ) {
 
-        // Specification을 통해 동적 검색 조건을 생성합니다.
-        // Pageable을 통해 조회할 데이터의 범위를 제한합니다.
-        // 조회된 Backup 엔티티를 BackupDto로 변환합니다.
+        // 기존 검색 조건과 새롭게 구현한 정렬 조건을 결합합니다.
+        Specification<Backup> specification =
+            BackupSpecification.search(request)
+                .and(BackupSortSpecification.sort(sortRequest));
+
+        // 검색 및 정렬 조건을 적용하여 데이터를 조회합니다.
+        // 조회된 엔티티를 응답 DTO로 변환합니다.
         return backupRepository
-            .findAll(BackupSpecification.search(request), pageable)
+            .findAll(specification, pageable)
             .map(backupMapper::toDto);
     }
 }
