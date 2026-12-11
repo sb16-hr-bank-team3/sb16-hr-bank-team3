@@ -1,7 +1,7 @@
 package com.team3.hrbank.backup.controller;
 
-import com.team3.hrbank.backup.dto.BackupDto;
-import com.team3.hrbank.backup.dto.BackupSearchRequest;
+import com.team3.hrbank.backup.dto.response.BackupDto;
+import com.team3.hrbank.backup.dto.request.BackupSearchRequest;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
