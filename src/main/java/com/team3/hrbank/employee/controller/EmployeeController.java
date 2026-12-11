@@ -53,6 +53,7 @@ public class EmployeeController implements EmployeeApi{
     }
 
     @Override
+    @GetMapping
     public ResponseEntity<CursorPageResponse<EmployeeDto>> findAll(
         @Valid @ModelAttribute EmployeeSearchRequest request) {
         return ResponseEntity.ok(employeeService.findAll(request));
