@@ -33,6 +33,12 @@ public class BackupSortSpecification {
                 ? cb.asc(root.get(request.sortField()))
                 : cb.desc(root.get(request.sortField()));
 
+            // 정렬값이 동일하면 ID를 추가 정렬 기준으로 사용합니다.
+            // ID의 정렬 방향은 기본 정렬 방향과 동일하게 적용합니다.
+            Order idOrder = ascending
+                ? cb.asc(root.get("id"))
+                : cb.desc(root.get("id"));
+
             if ("endedAt".equals(request.sortField())) {
 
                 // 종료 시간이 null이면 1, 아니면 0을 부여합니다.
@@ -44,17 +50,20 @@ public class BackupSortSpecification {
                         )
                         .otherwise(0);
 
-                // null이 아닌 데이터를 먼저 배치한 후
-                // 종료 시간을 기준으로 정렬합니다.
+                // null 처리 → 종료 시간 → ID 순서로 정렬합니다.
                 query.orderBy(
                     cb.asc(nullOrder),
-                    sortOrder
+                    sortOrder,
+                    idOrder
                 );
 
             } else {
 
-                // 시작 시간을 기준으로 정렬합니다.
-                query.orderBy(sortOrder);
+                // 시작 시간 → ID 순서로 정렬합니다.
+                query.orderBy(
+                    sortOrder,
+                    idOrder
+                );
             }
 
             // 검색 조건은 추가하지 않고 정렬만 적용합니다.
