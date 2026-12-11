@@ -1,4 +1,4 @@
-package com.team3.hrbank.backup.dto;
+package com.team3.hrbank.backup.dto.request;
 
 // 백업 이력 목록 조회에 필요한 정렬 조건을 정의합니다.
 public record BackupSortRequest(
