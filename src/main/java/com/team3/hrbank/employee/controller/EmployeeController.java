@@ -7,6 +7,8 @@ import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.service.EmployeeService;
 import com.team3.hrbank.global.dto.CursorPageResponse;
+import com.team3.hrbank.global.util.ClientIpUtils;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -32,9 +34,11 @@ public class EmployeeController implements EmployeeApi{
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<EmployeeDto> create(
         @RequestPart("employee") @Valid EmployeeCreateRequest request,
-        @RequestPart(value = "profile", required = false) MultipartFile profile
+        @RequestPart(value = "profile", required = false) MultipartFile profile,
+        HttpServletRequest httpServletRequest
         ) {
-        return ResponseEntity.ok(employeeService.create(request, profile));
+        String ipAddress = ClientIpUtils.getClientIp(httpServletRequest);
+        return ResponseEntity.ok(employeeService.create(request, profile, ipAddress));
     }
 
     @Override

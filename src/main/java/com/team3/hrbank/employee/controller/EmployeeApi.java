@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +39,7 @@ public interface EmployeeApi {
         @ApiResponse(responseCode = "500", description = "서버 오류",
                 content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    ResponseEntity<EmployeeDto> create(EmployeeCreateRequest request, MultipartFile profile);
+    ResponseEntity<EmployeeDto> create(EmployeeCreateRequest request, MultipartFile profile, @Parameter(hidden = true)HttpServletRequest httpServletRequest);
 
     @Operation(summary = "직원 상세 조회", description = "직원 상세 정보를 조회합니다.")
     @ApiResponses({

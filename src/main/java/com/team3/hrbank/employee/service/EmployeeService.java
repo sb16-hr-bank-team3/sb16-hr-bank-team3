@@ -9,7 +9,7 @@ import com.team3.hrbank.global.dto.CursorPageResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface EmployeeService {
-    EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile);
+    EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile, String ipAddress);
     EmployeeDto findById(Long id);
     EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile);
     CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request);
