@@ -201,13 +201,13 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private List<ChangeLogDiffRequest> createdDiffs(Employee employee) {
         return List.of(
-            new ChangeLogDiffRequest("입사일", null, employee.getHireDate().toString()),
-            new ChangeLogDiffRequest("이름", null, employee.getName()),
-            new ChangeLogDiffRequest("직함", null, employee.getPosition()),
-            new ChangeLogDiffRequest("부서명", null, employee.getDepartment().getName()),
-            new ChangeLogDiffRequest("이메일", null, employee.getEmail()),
-            new ChangeLogDiffRequest("사번", null, employee.getEmployeeNumber()),
-            new ChangeLogDiffRequest("상태", null, employee.getStatus().name())
+            new ChangeLogDiffRequest("hireDate", null, employee.getHireDate().toString()),
+            new ChangeLogDiffRequest("name", null, employee.getName()),
+            new ChangeLogDiffRequest("position", null, employee.getPosition()),
+            new ChangeLogDiffRequest("department", null, employee.getDepartment().getName()),
+            new ChangeLogDiffRequest("email", null, employee.getEmail()),
+            new ChangeLogDiffRequest("employeeNumber", null, employee.getEmployeeNumber()),
+            new ChangeLogDiffRequest("status", null, employee.getStatus().name())
         );
     }
 }
