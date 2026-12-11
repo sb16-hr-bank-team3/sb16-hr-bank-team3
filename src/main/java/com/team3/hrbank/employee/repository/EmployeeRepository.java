@@ -22,33 +22,33 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
             SELECT e FROM Employee e
             JOIN FETCH e.department d
             WHERE (:nameOrEmail IS NULL
-                   OR LOWER(e.name) LIKE LOWER(CONCAT('%', :nameOrEmail, '%'))
-                   OR LOWER(e.email) LIKE LOWER(CONCAT('%', :nameOrEmail, '%')))
-              AND (:employeeNumber IS NULL
-                   OR LOWER(e.employeeNumber) LIKE LOWER(CONCAT('%', :employeeNumber, '%')))
-              AND (:departmentName IS NULL
-                   OR LOWER(d.name) LIKE LOWER(CONCAT('%', :departmentName, '%')))
-              AND (:position IS NULL
-                   OR LOWER(e.position) LIKE LOWER(CONCAT('%', :position, '%')))
-              AND (:hireDateFrom IS NULL OR e.hireDate >= :hireDateFrom)
-              AND (:hireDateTo IS NULL OR e.hireDate <= :hireDateTo)
-              AND (:status IS NULL OR e.status = :status)
+                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.name)) > 0
+                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.email)) > 0)
+                    AND (:employeeNumber IS NULL
+                        OR LOCATE(LOWER(:employeeNumber), LOWER(e.employeeNumber)) > 0)
+                    AND (:departmentName IS NULL
+                        OR LOCATE(LOWER(:departmentName), LOWER(d.name)) > 0)
+                    AND (:position IS NULL
+                        OR LOCATE(LOWER(:position), LOWER(e.position)) > 0)
+                    AND (:hireDateFrom IS NULL OR e.hireDate >= :hireDateFrom)
+                    AND (:hireDateTo IS NULL OR e.hireDate <= :hireDateTo)
+                    AND (:status IS NULL OR e.status = :status)
             """,
         countQuery = """
-            SELECT COUNT(e) FROM Employee e
-            JOIN e.department d
+            SELECT e FROM Employee e
+            JOIN FETCH e.department d
             WHERE (:nameOrEmail IS NULL
-                   OR LOWER(e.name) LIKE LOWER(CONCAT('%', :nameOrEmail, '%'))
-                   OR LOWER(e.email) LIKE LOWER(CONCAT('%', :nameOrEmail, '%')))
-              AND (:employeeNumber IS NULL
-                   OR LOWER(e.employeeNumber) LIKE LOWER(CONCAT('%', :employeeNumber, '%')))
-              AND (:departmentName IS NULL
-                   OR LOWER(d.name) LIKE LOWER(CONCAT('%', :departmentName, '%')))
-              AND (:position IS NULL
-                   OR LOWER(e.position) LIKE LOWER(CONCAT('%', :position, '%')))
-              AND (:hireDateFrom IS NULL OR e.hireDate >= :hireDateFrom)
-              AND (:hireDateTo IS NULL OR e.hireDate <= :hireDateTo)
-              AND (:status IS NULL OR e.status = :status)
+                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.name)) > 0
+                    OR LOCATE(LOWER(:nameOrEmail), LOWER(e.email)) > 0)
+                    AND (:employeeNumber IS NULL
+                        OR LOCATE(LOWER(:employeeNumber), LOWER(e.employeeNumber)) > 0)
+                    AND (:departmentName IS NULL
+                        OR LOCATE(LOWER(:departmentName), LOWER(d.name)) > 0)
+                    AND (:position IS NULL
+                        OR LOCATE(LOWER(:position), LOWER(e.position)) > 0)
+                    AND (:hireDateFrom IS NULL OR e.hireDate >= :hireDateFrom)
+                    AND (:hireDateTo IS NULL OR e.hireDate <= :hireDateTo)
+                    AND (:status IS NULL OR e.status = :status)
             """
     )
     Page<Employee> search(
