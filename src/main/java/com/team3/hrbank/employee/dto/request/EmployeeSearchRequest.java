@@ -44,18 +44,23 @@ public record EmployeeSearchRequest (
 
     @Parameter(description = "페이지 크기 (기본값: 10)")
     @Min(1) @Max(100)
-    @Schema(defaultValue = "10")
+    @Schema(defaultValue = DEFAULT_SIZE)
     Integer size,
 
     @Parameter(description = "정렬 필드 (name, employeeNumber, hireDate)")
-    @Schema(defaultValue = "name")
+    @Schema(defaultValue = DEFAULT_SORT_FIELD)
     String sortField,
 
     @Parameter(description = "정렬 방향 (asc 또는 desc, 기본값: asc)")
-    @Schema(defaultValue = "asc")
+    @Schema(defaultValue = DEFAULT_SORT_DIRECTION)
     String sortDirection
 
 ) {
+
+    // 기본값을 상수로 관리
+    public static final String DEFAULT_SIZE = "10";
+    public static final String DEFAULT_SORT_FIELD = "name";
+    public static final String DEFAULT_SORT_DIRECTION = "asc";
 
     // 기본값 설정
     public EmployeeSearchRequest {
