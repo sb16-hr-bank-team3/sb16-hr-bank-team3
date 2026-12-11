@@ -59,7 +59,7 @@ public class BackupSortSpecification {
 
             } else {
 
-                // 시작 시간 → ID 순서로 정렬합니다.
+                // 시작 시간 또는 작업 상태 → ID 순서로 정렬합니다.
                 query.orderBy(
                     sortOrder,
                     idOrder
