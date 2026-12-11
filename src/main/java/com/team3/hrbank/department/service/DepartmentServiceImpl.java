@@ -18,6 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class DepartmentServiceImpl implements DepartmentService {
 
+    // 부서 이름 중복 예외 처리 상수
+    private static final String UNIQUE_VIOLATION_CODE = "23505";
+    private static final String DEPARTMENT_NAME_CONSTRAINT = "uk_departments_name";
+    private static final String DEPARTMENT_NAME_CI_CONSTRAINT = "uk_departments_name_ci";
+    private static final String DUPLICATE_NAME_MESSAGE = "이미 존재하는 부서 이름입니다.";
+
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
 
@@ -30,7 +36,7 @@ public class DepartmentServiceImpl implements DepartmentService {
 
         // 2. 부서 이름 중복 검증
         if (departmentRepository.existsByName(name)) {
-            throw new IllegalArgumentException("이미 존재하는 부서 이름입니다.");
+            throw new IllegalArgumentException(DUPLICATE_NAME_MESSAGE);
         }
 
         // 3. 정규화된 Request DTO 생성 및 Entity 변환
@@ -52,7 +58,7 @@ public class DepartmentServiceImpl implements DepartmentService {
             // 부서 이름 UNIQUE 위반 시 기존 중복 검증과 동일한 예외 반환
             if (isDuplicateDepartmentName(e)) {
                 throw new IllegalArgumentException(
-                    "이미 존재하는 부서 이름입니다.", e
+                    DUPLICATE_NAME_MESSAGE, e
                 );
             }
 
@@ -77,10 +83,10 @@ public class DepartmentServiceImpl implements DepartmentService {
                 String constraintName = violation.getConstraintName();
 
                 // PostgreSQL UNIQUE 위반 코드 및 부서명 제약조건 확인
-                return "23505".equals(violation.getSQLState())
+                return UNIQUE_VIOLATION_CODE.equals(violation.getSQLState())
                     && (
-                    "uk_departments_name".equals(constraintName)
-                        || "uk_departments_name_ci".equals(constraintName)
+                    DEPARTMENT_NAME_CONSTRAINT.equals(constraintName)
+                        || DEPARTMENT_NAME_CI_CONSTRAINT.equals(constraintName)
                 );
             }
 
