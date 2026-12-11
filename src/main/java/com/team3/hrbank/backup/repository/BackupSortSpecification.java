@@ -2,6 +2,8 @@ package com.team3.hrbank.backup.repository;
 
 import com.team3.hrbank.backup.dto.request.BackupSortRequest;
 import com.team3.hrbank.backup.entity.Backup;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
 import org.springframework.data.jpa.domain.Specification;
 
 // 백업 이력의 정렬 조건을 생성하는 클래스입니다.
@@ -13,8 +15,7 @@ public class BackupSortSpecification {
 
         return (root, query, cb) -> {
 
-            // 전체 데이터 개수를 조회하는 COUNT 쿼리에는
-            // 정렬 조건을 적용하지 않습니다.
+            // COUNT 쿼리에는 정렬 조건을 적용하지 않습니다.
             if (query == null
                 || query.getResultType() == Long.class
                 || query.getResultType() == long.class) {
@@ -22,22 +23,41 @@ public class BackupSortSpecification {
                 return cb.conjunction();
             }
 
-            // 시작 시간을 기준으로 오름차순 정렬합니다.
-            if ("ASC".equals(request.sortDirection())) {
+            // 오름차순 여부를 판단합니다.
+            boolean ascending = "ASC".equals(
+                request.sortDirection()
+            );
 
+            // 사용자가 선택한 정렬 기준을 적용합니다.
+            Order sortOrder = ascending
+                ? cb.asc(root.get(request.sortField()))
+                : cb.desc(root.get(request.sortField()));
+
+            if ("endedAt".equals(request.sortField())) {
+
+                // 종료 시간이 null이면 1, 아니면 0을 부여합니다.
+                Expression<Integer> nullOrder =
+                    cb.<Integer>selectCase()
+                        .when(
+                            cb.isNull(root.get("endedAt")),
+                            1
+                        )
+                        .otherwise(0);
+
+                // null이 아닌 데이터를 먼저 배치한 후
+                // 종료 시간을 기준으로 정렬합니다.
                 query.orderBy(
-                    cb.asc(root.get("startedAt"))
+                    cb.asc(nullOrder),
+                    sortOrder
                 );
 
             } else {
 
-                // 시작 시간을 기준으로 내림차순 정렬합니다.
-                query.orderBy(
-                    cb.desc(root.get("startedAt"))
-                );
+                // 시작 시간을 기준으로 정렬합니다.
+                query.orderBy(sortOrder);
             }
 
-            // 검색 조건을 추가하지 않고 정렬만 적용합니다.
+            // 검색 조건은 추가하지 않고 정렬만 적용합니다.
             return cb.conjunction();
         };
     }
