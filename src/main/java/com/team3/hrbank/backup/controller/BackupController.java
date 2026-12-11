@@ -1,7 +1,8 @@
 package com.team3.hrbank.backup.controller;
 
-import com.team3.hrbank.backup.dto.response.BackupDto;
 import com.team3.hrbank.backup.dto.request.BackupSearchRequest;
+import com.team3.hrbank.backup.dto.request.BackupSortRequest;
+import com.team3.hrbank.backup.dto.response.BackupDto;
 import com.team3.hrbank.backup.entity.Backup;
 import com.team3.hrbank.backup.mapper.BackupMapper;
 import com.team3.hrbank.backup.service.BackupQueryService;
@@ -34,6 +35,7 @@ public class BackupController implements BackupApi {
     @PostMapping
     public BackupDto createBackup(HttpServletRequest request) {
 
+        // 요청자의 IP 주소를 추출합니다.
         String worker = request.getRemoteAddr();
 
         Backup backup = backupService.executeBackup(worker);
@@ -45,30 +47,34 @@ public class BackupController implements BackupApi {
     @GetMapping
     public CursorPageResponse<BackupDto> getAllBackups(
         @Valid @ModelAttribute BackupSearchRequest request,
+        @Valid @ModelAttribute BackupSortRequest sortRequest,
         @RequestParam(defaultValue = "10") int size
     ) {
 
-        // 1. 페이지 크기 검증
+        // 페이지 크기의 유효성을 검증합니다.
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException(
                 "페이지 크기는 1 이상 100 이하여야 합니다."
             );
         }
 
-        // 2. 검색 조건에 해당하는 첫 번째 페이지 조회
+        // 검색 조건과 정렬 조건을 서비스에 전달합니다.
+        // 정렬은 Specification에서 처리하므로
+        // PageRequest에는 별도의 Sort를 지정하지 않습니다.
         Page<BackupDto> page = backupQueryService.findAll(
             request,
+            sortRequest,
             PageRequest.of(0, size)
         );
 
         List<BackupDto> content = page.getContent();
 
-        // 3. 마지막 백업 이력의 ID 추출
+        // 마지막 백업 이력의 ID를 추출합니다.
         Long nextIdAfter = content.isEmpty()
             ? null
             : content.get(content.size() - 1).id();
 
-        // 4. 공통 응답 DTO 변환
+        // 공통 페이지 응답 DTO로 변환합니다.
         return new CursorPageResponse<>(
             content,
             null, // 실제 커서 생성은 #41에서 구현합니다.

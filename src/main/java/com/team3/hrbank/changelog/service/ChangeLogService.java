@@ -2,6 +2,7 @@ package com.team3.hrbank.changelog.service;
 
 import com.team3.hrbank.changelog.dto.request.ChangeLogDiffRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
+import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDto;
 import com.team3.hrbank.changelog.entity.ChangeLogType;
 import com.team3.hrbank.employee.entity.Employee;
@@ -16,4 +17,7 @@ public interface ChangeLogService {
 
     // 수정 이력 목록을 검색 조건과 커서 기반 페이지로 조회한다
     CursorPageResponse<ChangeLogDto> findAll(ChangeLogSearchRequest request);
+
+    // 수정 이력 하나를 변경 상세와 함께 조회한다
+    ChangeLogDetailDto findById(Long id);
 }
