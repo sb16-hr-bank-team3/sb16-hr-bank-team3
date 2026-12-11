@@ -2,6 +2,7 @@ package com.team3.hrbank.changelog.service;
 
 import com.team3.hrbank.changelog.dto.request.ChangeLogDiffRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
+import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDto;
 import com.team3.hrbank.changelog.entity.ChangeLog;
 import com.team3.hrbank.changelog.entity.ChangeLogType;
@@ -13,6 +14,7 @@ import com.team3.hrbank.global.dto.CursorPageResponse;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -85,6 +87,16 @@ public class ChangeLogServiceImpl implements ChangeLogService {
             .map(changeLogMapper::toDto)
             .toList();
         return new CursorPageResponse<>(content, nextCursor, nextIdAfter, size, totalElements, hasNext);
+    }
+
+    // 수정 이력 하나를 변경 상세(diffs)와 함께 조회한다
+    @Override
+    @Transactional(readOnly = true)
+    public ChangeLogDetailDto findById(Long id) {
+        // 없는 id면 공통 예외 처리기에서 404로 응답한다
+        ChangeLog changeLog = changeLogRepository.findById(id)
+            .orElseThrow(() -> new NoSuchElementException("수정 이력을 찾을 수 없습니다: " + id));
+        return changeLogMapper.toDetailDto(changeLog);
     }
 
     // 정렬 기준은 at(이력 시각) 또는 ipAddress만 허용한다
