@@ -1,6 +1,6 @@
 package com.team3.hrbank.backup.repository;
 
-import com.team3.hrbank.backup.dto.BackupSearchRequest;
+import com.team3.hrbank.backup.dto.request.BackupSearchRequest;
 import com.team3.hrbank.backup.entity.Backup;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;

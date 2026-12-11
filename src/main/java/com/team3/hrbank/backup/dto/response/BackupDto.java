@@ -1,4 +1,4 @@
-package com.team3.hrbank.backup.dto;
+package com.team3.hrbank.backup.dto.response;
 
 import com.team3.hrbank.backup.entity.BackupStatus;
 

@@ -1,6 +1,6 @@
 package com.team3.hrbank.backup.mapper;
 
-import com.team3.hrbank.backup.dto.BackupDto;
+import com.team3.hrbank.backup.dto.response.BackupDto;
 import com.team3.hrbank.backup.entity.Backup;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
