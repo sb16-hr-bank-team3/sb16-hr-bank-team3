@@ -47,6 +47,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private static final Set<String> SORT_FIELDS = Set.of("name", "employeeNumber", "hireDate");
     private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
     private static final LocalDate MAX_HIRE_DATE = LocalDate.of(9999, 12, 31);
+    private static final String DELETE_MEMO = "직원 삭제";
 
     @Override
     @Transactional
@@ -170,6 +171,39 @@ public class EmployeeServiceImpl implements EmployeeService {
                 calculatePercentage(group.count(), total)
             ))
             .toList();
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id, String ipAddress) {
+        // 1. 직원 조회
+        Employee employee = employeeRepository.findById(id)
+            .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
+
+        // 2. 삭제 이력 저장 (삭제 전 값이 필요해서 먼저 저장한다)
+        changeLogService.create(
+            ChangeLogType.DELETED,
+            employee,
+            DELETE_MEMO,
+            ipAddress,
+            deletedDiffs(employee)
+        );
+
+        // 3. 직원 삭제 (이력의 employee_id는 DB가 NULL로 바꾸고 이력은 남음)
+        employeeRepository.deleteEmployeeById(employee.getId());
+    }
+
+    // 삭제 이력 변경 항목
+    private List<ChangeLogDiffRequest> deletedDiffs(Employee employee) {
+        return List.of(
+            new ChangeLogDiffRequest("hireDate", employee.getHireDate().toString(), null),
+            new ChangeLogDiffRequest("name", employee.getName(), null),
+            new ChangeLogDiffRequest("position", employee.getPosition(), null),
+            new ChangeLogDiffRequest("department", employee.getDepartment().getName(), null),
+            new ChangeLogDiffRequest("email", employee.getEmail(), null),
+            new ChangeLogDiffRequest("employeeNumber", employee.getEmployeeNumber(), null),
+            new ChangeLogDiffRequest("status", employee.getStatus().name(), null)
+        );
     }
 
     // 비율 계산하기 (소수점 둘째자리)
