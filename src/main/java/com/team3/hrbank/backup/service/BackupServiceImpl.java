@@ -4,16 +4,26 @@ import com.team3.hrbank.backup.entity.Backup;
 import com.team3.hrbank.backup.entity.BackupStatus;
 import com.team3.hrbank.backup.repository.BackupRepository;
 import com.team3.hrbank.changelog.repository.ChangeLogRepository;
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.service.FileService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class BackupServiceImpl implements BackupService {
@@ -21,6 +31,9 @@ public class BackupServiceImpl implements BackupService {
     private final BackupRepository backupRepository;
     private final ChangeLogRepository changeLogRepository;
     private final BackupHistoryService backupHistoryService;
+    private final EmployeeCsvService employeeCsvService;
+    private final FileService fileService;
+    private final PlatformTransactionManager transactionManager;
 
     // 가장 최근에 완료된 백업 이력을 조회합니다.
     private Optional<Backup> findLatestCompletedBackup() {
@@ -40,11 +53,13 @@ public class BackupServiceImpl implements BackupService {
             return true;
         }
 
-        Instant endedAt = latestBackup.get().getEndedAt();
+        // 마지막으로 완료된 백업의 시작 시간을 조회합니다.
+        Instant startedAt = latestBackup.get().getStartedAt();
 
-        // 마지막 백업 종료 이후 직원 변경 이력이 존재하는지 확인합니다.
+        // 백업 도중 발생한 직원 변경 이력도
+        // 다음 백업 대상에 포함하도록 시작 시간을 기준으로 조회합니다.
         return changeLogRepository.existsByCreatedAtAfter(
-            LocalDateTime.ofInstant(endedAt, ZoneId.systemDefault())
+            LocalDateTime.ofInstant(startedAt, ZoneId.systemDefault())
         );
     }
 
@@ -58,30 +73,121 @@ public class BackupServiceImpl implements BackupService {
         return backupHistoryService.save(backup);
     }
 
-    // BackupService 인터페이스에 선언된 메서드를 구현합니다.
+    // 데이터 백업을 실행합니다.
     // synchronized를 통해 동일한 인스턴스에서 동시 실행을 제한합니다.
     @Override
     public synchronized Backup executeBackup(String worker) {
 
-        // 진행 중인 백업이 존재하는지 검증합니다.
+        // 이미 진행 중인 백업이 존재하는지 검증합니다.
         validateNoBackupInProgress();
 
-        // 백업이 필요하지 않으면 건너뜁니다.
+        // 직원 데이터의 변경 사항이 없다면 백업을 건너뜁니다.
         if (!isBackupRequired()) {
             return saveSkippedBackup(worker);
         }
 
-        // IN_PROGRESS 상태의 백업 객체를 생성합니다.
-        Backup backup = new Backup(worker, Instant.now());
+        // IN_PROGRESS 상태의 백업 이력을 먼저 저장합니다.
+        Backup backup = backupHistoryService.save(
+            new Backup(worker, Instant.now())
+        );
 
-        // 백업 진행 이력을 저장합니다.
-        return backupHistoryService.save(backup);
+        // 임시 CSV 파일의 경로를 저장합니다.
+        Path csv = null;
+
+        try {
+
+            // 전체 직원 데이터를 분할 조회하여 CSV 파일을 생성합니다.
+            csv = employeeCsvService.createCsvFile();
+
+            // CSV 파일을 저장하고 기존 백업 이력을 완료 처리합니다.
+            return completeBackup(backup.getId(), csv);
+
+        } catch (IOException | RuntimeException e) {
+
+            // 백업 실패 시 IN_PROGRESS 상태가 유지되지 않도록
+            // 기존 백업 이력을 FAILED 상태로 변경합니다.
+            try {
+                backup.fail(null, Instant.now());
+
+                backupHistoryService.save(backup);
+
+            } catch (RuntimeException historyError) {
+
+                // 실패 이력 저장 중 추가 예외가 발생하더라도
+                // 최초 백업 실패 원인을 유지합니다.
+                e.addSuppressed(historyError);
+            }
+
+            log.error(
+                "직원 백업 실패 (backupId={})",
+                backup.getId(),
+                e
+            );
+
+            throw new IllegalStateException(
+                "직원 백업에 실패했습니다.",
+                e
+            );
+
+        } finally {
+
+            // 백업 성공 여부와 관계없이 임시 CSV 파일을 삭제합니다.
+            if (csv != null) {
+
+                try {
+                    Files.deleteIfExists(csv);
+
+                } catch (IOException | SecurityException e) {
+
+                    // 임시 파일 삭제 실패가 기존 백업 결과에
+                    // 영향을 주지 않도록 로그를 기록합니다.
+                    log.warn(
+                        "임시 CSV 삭제 실패 (backupId={})",
+                        backup.getId(),
+                        e
+                    );
+                }
+            }
+        }
+    }
+
+    // CSV 파일 저장과 백업 완료 처리를 하나의 트랜잭션으로 수행합니다.
+    private Backup completeBackup(Long backupId, Path csv) {
+
+        // 독립적인 트랜잭션을 생성합니다.
+        TransactionTemplate tx =
+            new TransactionTemplate(transactionManager);
+
+        tx.setPropagationBehavior(
+            TransactionDefinition.PROPAGATION_REQUIRES_NEW
+        );
+
+        return tx.execute(status -> {
+
+            // 최초에 등록했던 IN_PROGRESS 상태의 백업 이력을 조회합니다.
+            Backup backup = backupRepository.findById(backupId)
+                .orElseThrow();
+
+            // 파일 서비스를 통해 실제 CSV 파일과 메타데이터를 저장합니다.
+            FileMetadata file = fileService.save(
+                csv,
+                "employees-" + backupId + ".csv",
+                "text/csv"
+            );
+
+            // 기존 백업 이력에 완료 상태, 파일 정보, 종료 시간을 반영합니다.
+            backup.complete(file, Instant.now());
+
+            // JPA의 변경 감지를 통해 수정 사항이 DB에 반영됩니다.
+            return backup;
+        });
     }
 
     // 이미 진행 중인 백업이 존재하는지 검증합니다.
     private void validateNoBackupInProgress() {
 
         if (backupRepository.existsByStatus(BackupStatus.IN_PROGRESS)) {
+
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "이미 진행 중인 백업이 있습니다."
