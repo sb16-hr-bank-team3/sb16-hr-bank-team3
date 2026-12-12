@@ -22,6 +22,17 @@ public class BackupCursorSpecification {
 
         Long idAfter = pageRequest.idAfter();
         String cursor = pageRequest.cursor();
+        String sortField = sortRequest.sortField();
+
+        // 지원하는 정렬 기준인지 확인합니다.
+        if (!"startedAt".equals(sortField)
+            && !"endedAt".equals(sortField)
+            && !"status".equals(sortField)) {
+
+            throw new IllegalArgumentException(
+                "지원하지 않는 정렬 기준입니다."
+            );
+        }
 
         // 커서와 ID가 없으면 첫 페이지를 조회합니다.
         if (idAfter == null && cursor == null) {
@@ -38,60 +49,72 @@ public class BackupCursorSpecification {
         boolean ascending =
             "ASC".equals(sortRequest.sortDirection());
 
-        try {
+        return switch (sortField) {
 
-            // 커서의 형식 검증 및 타입 변환을
-            // Specification 실행 전에 수행합니다.
-            return switch (sortRequest.sortField()) {
+            case "startedAt" -> afterValue(
+                "startedAt",
+                parseInstant(cursor),
+                idAfter,
+                ascending,
+                false
+            );
 
-                case "startedAt" -> afterValue(
-                    "startedAt",
-                    Instant.parse(cursor),
-                    idAfter,
-                    ascending,
-                    false
-                );
+            case "endedAt" -> {
 
-                case "endedAt" -> {
+                // 종료 시간이 NULL인 구간에서는
+                // ID를 기준으로 다음 데이터를 조회합니다.
+                if ("null".equals(cursor)) {
 
-                    // 종료 시간이 NULL인 구간에서는
-                    // ID를 기준으로 다음 데이터를 조회합니다.
-                    if ("null".equals(cursor)) {
-
-                        yield (root, query, cb) -> cb.and(
-                            cb.isNull(root.get("endedAt")),
-                            compareId(cb, root, idAfter, ascending)
-                        );
-                    }
-
-                    // 종료 시간이 있는 구간 이후에는
-                    // NULL 데이터도 조회할 수 있도록 합니다.
-                    yield afterValue(
-                        "endedAt",
-                        Instant.parse(cursor),
-                        idAfter,
-                        ascending,
-                        true
+                    yield (root, query, cb) -> cb.and(
+                        cb.isNull(root.get("endedAt")),
+                        compareId(cb, root, idAfter, ascending)
                     );
                 }
 
-                case "status" -> afterValue(
-                    "status",
-                    BackupStatus.valueOf(cursor),
+                // 종료 시간이 있는 구간 이후에는
+                // NULL 데이터도 조회할 수 있도록 합니다.
+                yield afterValue(
+                    "endedAt",
+                    parseInstant(cursor),
                     idAfter,
                     ascending,
-                    false
+                    true
                 );
+            }
 
-                default -> throw new IllegalArgumentException(
-                    "지원하지 않는 정렬 기준입니다."
-                );
-            };
+            case "status" -> afterValue(
+                "status",
+                parseStatus(cursor),
+                idAfter,
+                ascending,
+                false
+            );
 
-        } catch (DateTimeParseException | IllegalArgumentException e) {
+            default -> throw new IllegalArgumentException(
+                "지원하지 않는 정렬 기준입니다."
+            );
+        };
+    }
 
-            // 기존 GlobalExceptionHandler에서
-            // 400 Bad Request로 처리할 수 있도록 합니다.
+    // 시간 형식의 커서를 변환하고 검증합니다.
+    private static Instant parseInstant(String cursor) {
+
+        try {
+            return Instant.parse(cursor);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(
+                "유효하지 않은 커서입니다.",
+                e
+            );
+        }
+    }
+
+    // 상태 형식의 커서를 변환하고 검증합니다.
+    private static BackupStatus parseStatus(String cursor) {
+
+        try {
+            return BackupStatus.valueOf(cursor);
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(
                 "유효하지 않은 커서입니다.",
                 e

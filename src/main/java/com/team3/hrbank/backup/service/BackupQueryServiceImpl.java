@@ -12,7 +12,6 @@ import com.team3.hrbank.backup.repository.BackupSpecification;
 import com.team3.hrbank.backup.repository.BackupSortSpecification;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,13 +35,6 @@ public class BackupQueryServiceImpl implements BackupQueryService {
 
         int size = pageRequest.size();
 
-        // 페이지 크기의 유효성을 검증합니다.
-        if (size < 1 || size > 100) {
-            throw new IllegalArgumentException(
-                "페이지 크기는 1 이상 100 이하여야 합니다."
-            );
-        }
-
         // 전체 검색 결과에 대한 조건을 생성합니다.
         Specification<Backup> searchSpecification =
             BackupSpecification.search(request);
@@ -56,14 +48,12 @@ public class BackupQueryServiceImpl implements BackupQueryService {
                 ))
                 .and(BackupSortSpecification.sort(sortRequest));
 
-        // 다음 페이지 존재 여부를 확인하기 위해
+        // 불필요한 COUNT 쿼리를 방지하기 위해
         // 요청한 크기보다 한 건 더 조회합니다.
-        List<Backup> backups = backupRepository
-            .findAll(
-                specification,
-                PageRequest.of(0, size + 1)
-            )
-            .getContent();
+        List<Backup> backups = backupRepository.findBy(
+            specification,
+            query -> query.limit(size + 1).all()
+        );
 
         // 다음 페이지 존재 여부를 판단합니다.
         boolean hasNext = backups.size() > size;
