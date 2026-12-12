@@ -45,4 +45,20 @@ public interface DepartmentApi {
         @Parameter(description = "부서 ID", required = true) Long id,
         DepartmentUpdateRequest request
     );
+
+    @Operation(
+        summary = "부서 상세 조회",
+        description = "부서 상세 정보를 조회합니다.",
+        operationId = "getDepartmentById"
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "404", description = "부서를 찾을 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<DepartmentDto> findById(
+        @Parameter(description = "부서 ID", required = true) Long id
+    );
 }
