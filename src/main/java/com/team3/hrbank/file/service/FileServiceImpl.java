@@ -25,7 +25,12 @@ public class FileServiceImpl implements FileService {
             throw new IllegalStateException("파일 저장 경로가 설정되지 않았습니다.");
         }
         try {
-            Files.createDirectories(Path.of(storagePath));
+            Path directory = Path.of(storagePath);
+            Files.createDirectories(directory);
+            // 폴더가 이미 있어도 쓰기 권한이 없으면 저장이 실패하므로 확인한다.
+            if (!Files.isWritable(directory)) {
+                throw new IllegalStateException("파일 저장 폴더에 쓰기 권한이 없습니다: " + storagePath);
+            }
         } catch (IOException e) {
             // 폴더를 못 만들면 앱이 정상 동작할 수 없으므로 시작 단계에서 멈춘다.
             throw new IllegalStateException("파일 저장 폴더를 만들 수 없습니다: " + storagePath, e);
