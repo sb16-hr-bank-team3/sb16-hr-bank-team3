@@ -1,6 +1,7 @@
 package com.team3.hrbank.department.controller;
 
 import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
+import com.team3.hrbank.department.dto.request.DepartmentUpdateRequest;
 import com.team3.hrbank.department.dto.response.DepartmentDto;
 import com.team3.hrbank.department.service.DepartmentService;
 
@@ -9,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,4 +38,19 @@ public class DepartmentController implements DepartmentApi {
         return ResponseEntity.ok(department);
     }
 
+    @Override
+    @PatchMapping(
+        value = "/{id}",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<DepartmentDto> updateDepartment(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody DepartmentUpdateRequest request
+    ) {
+
+        DepartmentDto department = departmentService.update(id, request);
+
+        return ResponseEntity.ok(department);
+    }
 }
