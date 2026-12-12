@@ -65,13 +65,13 @@ public record EmployeeSearchRequest (
     // 기본값 설정
     public EmployeeSearchRequest {
         if (size == null) {
-            size = 10;
+            size = Integer.parseInt(DEFAULT_SIZE);
         }
         if (sortField == null || sortField.isBlank()) {
-            sortField = "name";
+            sortField = DEFAULT_SORT_FIELD;
         }
         if (sortDirection == null || sortDirection.isBlank()) {
-            sortDirection = "asc";
+            sortDirection = DEFAULT_SORT_DIRECTION;
         }
     }
 

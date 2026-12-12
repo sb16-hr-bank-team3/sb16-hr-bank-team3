@@ -26,10 +26,10 @@ public record EmployeeDistributionRequest(
     // 기본값 적용
     public EmployeeDistributionRequest {
         if (groupBy == null || groupBy.isBlank()) {
-            groupBy = "department";
+            groupBy = DEFAULT_GROUP_BY;
         }
         if (status == null) {
-            status = EmployeeStatus.ACTIVE;   // 분포는 기본적으로 재직자만
+            status = EmployeeStatus.valueOf(DEFAULT_STATUS);   // 분포는 기본적으로 재직자만
         }
     }
 }
