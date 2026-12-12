@@ -12,3 +12,11 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+
+hrbank:
+  file:
+    storage-path: ./data/files
+
+  backup:
+    # 백업 실행 주기를 1시간으로 설정합니다.
+    interval: 3600000

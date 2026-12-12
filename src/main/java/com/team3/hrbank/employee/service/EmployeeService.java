@@ -1,12 +1,17 @@
 package com.team3.hrbank.employee.service;
 
+import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.global.dto.CursorPageResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface EmployeeService {
     EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile);
     EmployeeDto findById(Long id);
     EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile);
+    CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request);
+    long count(EmployeeCountRequest request);
 }
