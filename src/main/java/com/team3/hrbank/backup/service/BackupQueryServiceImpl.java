@@ -12,9 +12,7 @@ import com.team3.hrbank.backup.repository.BackupSpecification;
 import com.team3.hrbank.backup.repository.BackupSortSpecification;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,24 +27,6 @@ public class BackupQueryServiceImpl implements BackupQueryService {
     private final BackupRepository backupRepository;
     private final BackupMapper backupMapper;
 
-    // 기존 목록 조회 메서드입니다.
-    @Override
-    public Page<BackupDto> findAll(
-        BackupSearchRequest request,
-        BackupSortRequest sortRequest,
-        Pageable pageable
-    ) {
-
-        Specification<Backup> specification =
-            BackupSpecification.search(request)
-                .and(BackupSortSpecification.sort(sortRequest));
-
-        return backupRepository
-            .findAll(specification, pageable)
-            .map(backupMapper::toDto);
-    }
-
-    // 커서 기반 페이지네이션을 적용합니다.
     @Override
     public CursorPageResponse<BackupDto> findAll(
         BackupSearchRequest request,
@@ -85,18 +65,16 @@ public class BackupQueryServiceImpl implements BackupQueryService {
             )
             .getContent();
 
-        // 요청 크기보다 조회 결과가 많으면
-        // 다음 페이지가 존재한다는 의미입니다.
+        // 다음 페이지 존재 여부를 판단합니다.
         boolean hasNext = backups.size() > size;
 
-        // 요청한 페이지 크기만큼만 DTO로 변환합니다.
+        // 요청한 크기만큼만 DTO로 변환합니다.
         List<BackupDto> content = backups.stream()
             .limit(size)
             .map(backupMapper::toDto)
             .toList();
 
         // 커서 조건을 제외한 전체 검색 결과 개수를 조회합니다.
-        // 페이지가 이동하더라도 전체 개수는 유지됩니다.
         long totalElements =
             backupRepository.count(searchSpecification);
 
@@ -104,7 +82,7 @@ public class BackupQueryServiceImpl implements BackupQueryService {
         Long nextIdAfter = null;
 
         // 다음 페이지가 존재하면 마지막 요소를 기준으로
-        // 다음 요청에 사용할 커서와 ID를 생성합니다.
+        // 다음 페이지의 커서와 ID를 생성합니다.
         if (hasNext && !content.isEmpty()) {
 
             BackupDto last = content.get(content.size() - 1);
@@ -113,7 +91,7 @@ public class BackupQueryServiceImpl implements BackupQueryService {
             nextIdAfter = last.id();
         }
 
-        // FE에서 사용하는 공통 페이지 응답 DTO를 반환합니다.
+        // FE에서 사용하는 공통 페이지 응답을 반환합니다.
         return new CursorPageResponse<>(
             content,
             nextCursor,
@@ -124,7 +102,7 @@ public class BackupQueryServiceImpl implements BackupQueryService {
         );
     }
 
-    // 현재 정렬 기준에 맞는 다음 페이지 커서를 생성합니다.
+    // 정렬 기준에 맞는 커서 문자열을 생성합니다.
     private String createCursor(
         BackupDto backup,
         BackupSortRequest sortRequest
@@ -135,9 +113,7 @@ public class BackupQueryServiceImpl implements BackupQueryService {
             case "startedAt" ->
                 backup.startedAt().toString();
 
-            // 종료 시간이 NULL인 경우에도
-            // FE에서 다음 페이지를 요청할 수 있도록
-            // 문자열 "null"을 반환합니다.
+            // 종료 시간이 NULL이면 문자열 "null"을 사용합니다.
             case "endedAt" ->
                 backup.endedAt() == null
                     ? "null"
