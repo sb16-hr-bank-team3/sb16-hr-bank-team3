@@ -1,6 +1,10 @@
 package com.team3.hrbank.file.service;
 
-// 파일 저장·조회 기능을 정의한다.
-// 실제 저장·조회 메서드는 해당 기능을 구현하는 단계에서 추가한다.
+import java.io.IOException;
+import java.io.InputStream;
+
 public interface FileService {
+
+    // 발급된 파일 ID를 이름으로 저장한다. 입력 스트림은 호출한 쪽에서 닫는다.
+    void saveToDisk(Long fileId, InputStream inputStream) throws IOException;
 }
