@@ -1,5 +1,6 @@
 package com.team3.hrbank.changelog.service;
 
+import com.team3.hrbank.changelog.dto.request.ChangeLogCountRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogDiffRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
@@ -20,4 +21,7 @@ public interface ChangeLogService {
 
     // 수정 이력 하나를 변경 상세와 함께 조회한다
     ChangeLogDetailDto findById(Long id);
+
+    // 기간 안의 수정 이력 건수를 조회한다 (기간이 없으면 최근 7일)
+    long count(ChangeLogCountRequest request);
 }
