@@ -18,8 +18,14 @@ public record DepartmentSearchRequest(
     String cursor,
 
     @Parameter(description = "페이지 크기 (기본값: 10)")
-    @Min(value = MIN_SIZE, message = "페이지 크기는 1 이상이어야 합니다.")
-    @Max(value = MAX_SIZE, message = "페이지 크기는 100 이하여야 합니다.")
+    @Min(
+        value = MIN_SIZE,
+        message = "페이지 크기는 " + MIN_SIZE + " 이상이어야 합니다."
+    )
+    @Max(
+        value = MAX_SIZE,
+        message = "페이지 크기는 " + MAX_SIZE + " 이하여야 합니다."
+    )
     @Schema(defaultValue = DEFAULT_SIZE)
     Integer size,
 

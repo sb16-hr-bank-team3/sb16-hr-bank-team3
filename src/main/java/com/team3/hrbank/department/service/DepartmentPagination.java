@@ -22,20 +22,8 @@ public class DepartmentPagination {
     // 검색 및 정렬 조건을 활용한 커서 기반 페이지 조회
     public DepartmentPageResult findPage(DepartmentSearchRequest request) {
 
-        // 1. 요청 페이지 크기 검증
+        // 1. 기존 요청 DTO의 페이지 크기 사용
         int size = request.size();
-
-        if (size < DepartmentSearchRequest.MIN_SIZE) {
-            throw new IllegalArgumentException(
-                "페이지 크기는 1 이상이어야 합니다."
-            );
-        }
-
-        if (size > DepartmentSearchRequest.MAX_SIZE) {
-            throw new IllegalArgumentException(
-                "페이지 크기는 100 이하여야 합니다."
-            );
-        }
 
         // 2. 기존 동적 정렬 조건 생성
         Sort sort = DepartmentSort.create(
