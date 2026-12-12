@@ -2,10 +2,12 @@ package com.team3.hrbank.department.repository;
 
 import com.team3.hrbank.department.entity.Department;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface DepartmentRepository extends JpaRepository<Department, Long> {
+public interface DepartmentRepository extends JpaRepository<Department, Long>,
+    JpaSpecificationExecutor<Department> {
 
     // 부서 등록 시 이름 중복 조회
     boolean existsByNameIgnoreCase(String name);
