@@ -43,6 +43,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
     private static final LocalDate MAX_HIRE_DATE = LocalDate.of(9999, 12, 31);
 
+    private static final String DELETE_MEMO = "직원 삭제";
+
     @Override
     @Transactional
     public EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile, String ipAddress) {
@@ -105,8 +107,8 @@ public class EmployeeServiceImpl implements EmployeeService {
             emptyToNull(request.employeeNumber()),
             emptyToNull(request.departmentName()),
             emptyToNull(request.position()),
-            request.hireDateFrom(),
-            request.hireDateTo(),
+            hireDateFrom,
+            hireDateTo,
             statuses,
             pageable
         );
@@ -145,6 +147,26 @@ public class EmployeeServiceImpl implements EmployeeService {
             : List.of(EmployeeStatus.values());
 
         return employeeRepository.countByStatusInAndHireDateBetween(statuses, fromDate, toDate);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id, String ipAddress) {
+        // 1. 직원 조회
+        Employee employee = employeeRepository.findById(id)
+            .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
+
+        // 2. 삭제 이력 저장
+        changeLogService.create(
+            ChangeLogType.DELETED,
+            employee,
+            DELETE_MEMO,
+            ipAddress,
+            deleteDiffs(employee)
+        );
+
+        // 3. 직원 삭제
+        employeeRepository.delete(employee);
     }
 
     @Override
@@ -208,6 +230,18 @@ public class EmployeeServiceImpl implements EmployeeService {
             new ChangeLogDiffRequest("email", null, employee.getEmail()),
             new ChangeLogDiffRequest("employeeNumber", null, employee.getEmployeeNumber()),
             new ChangeLogDiffRequest("status", null, employee.getStatus().name())
+        );
+    }
+
+    private List<ChangeLogDiffRequest> deleteDiffs(Employee employee) {
+        return List.of(
+            new ChangeLogDiffRequest("hireDate",  employee.getHireDate().toString(), null),
+            new ChangeLogDiffRequest("name",  employee.getName(), null),
+            new ChangeLogDiffRequest("position",  employee.getPosition(), null),
+            new ChangeLogDiffRequest("department",  employee.getDepartment().getName(), null),
+            new ChangeLogDiffRequest("email",  employee.getEmail(), null),
+            new ChangeLogDiffRequest("employeeNumber", employee.getEmployeeNumber(), null),
+            new ChangeLogDiffRequest("status",  employee.getStatus().name(), null)
         );
     }
 }
