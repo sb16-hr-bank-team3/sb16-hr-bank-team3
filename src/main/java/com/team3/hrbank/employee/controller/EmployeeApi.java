@@ -107,4 +107,17 @@ public interface EmployeeApi {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<List<EmployeeDistributionDto>> getDistribution(@ParameterObject EmployeeDistributionRequest request);
+
+    @Operation(summary = "직원 삭제", description = "직원을 삭제하고 삭제 이력을 저장합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "삭제 성공"),
+        @ApiResponse(responseCode = "404", description = "직원을 찾을 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<Void> delete(
+        @Parameter(description = "직원 ID") Long id,
+        HttpServletRequest httpRequest
+    );
 }

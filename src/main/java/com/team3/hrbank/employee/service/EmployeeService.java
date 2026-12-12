@@ -19,4 +19,5 @@ public interface EmployeeService {
     CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request);
     long count(EmployeeCountRequest request);
     List<EmployeeDistributionDto> getDistribution(EmployeeDistributionRequest request);
+    void delete(Long id, String ipAddress);
 }

@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -82,4 +83,11 @@ public class EmployeeController implements EmployeeApi{
         return ResponseEntity.ok(employeeService.getDistribution(request));
     }
 
+    @Override
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
+        String ipAddress = ClientIpUtils.getClientIp(httpRequest);
+        employeeService.delete(id, ipAddress);
+        return ResponseEntity.noContent().build();
+    }
 }
