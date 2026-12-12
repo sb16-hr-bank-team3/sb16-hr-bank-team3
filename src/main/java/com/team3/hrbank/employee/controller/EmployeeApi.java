@@ -71,7 +71,8 @@ public interface EmployeeApi {
     })
     ResponseEntity<EmployeeDto> update(@Parameter(description = "직원 ID") Long id,
                                        EmployeeUpdateRequest request,
-                                       MultipartFile profile);
+                                       MultipartFile profile,
+                                       HttpServletRequest httpServletRequest);
 
     @Operation(summary = "직원 목록 조회", description = "직원 목록을 조회합니다.")
     @ApiResponses({

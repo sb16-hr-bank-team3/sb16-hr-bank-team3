@@ -30,8 +30,12 @@ import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -43,6 +47,20 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final DepartmentRepository departmentRepository;
     private final EmployeeMapper employeeMapper;
     private final ChangeLogService changeLogService;
+
+    // 수정 이력 변경 항목 상수화
+    private static final String HIRE_DATE = "hireDate";
+    private static final String NAME = "name";
+    private static final String POSITION = "position";
+    private static final String DEPARTMENT = "department";
+    private static final String EMAIL = "email";
+    private static final String EMPLOYEE_NUMBER = "employeeNumber";
+    private static final String STATUS = "status";
+
+    // 항목들 리스트 (프로토타입 응답 순서와 같게)
+    private static final List<String> PROPERTIES =
+        List.of(HIRE_DATE, NAME, POSITION, DEPARTMENT, EMAIL, EMPLOYEE_NUMBER, STATUS);
+
     // 정렬 가능한 필드 하나로 묶기 (API 문서 기준)
     private static final Set<String> SORT_FIELDS = Set.of("name", "employeeNumber", "hireDate");
     private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
@@ -73,7 +91,6 @@ public class EmployeeServiceImpl implements EmployeeService {
         ));
 
         // 4. 등록 이력 저장
-
         changeLogService.create(
             ChangeLogType.CREATED,
             employee,
@@ -111,8 +128,8 @@ public class EmployeeServiceImpl implements EmployeeService {
             emptyToNull(request.employeeNumber()),
             emptyToNull(request.departmentName()),
             emptyToNull(request.position()),
-            request.hireDateFrom(),
-            request.hireDateTo(),
+            hireDateFrom,
+            hireDateTo,
             statuses,
             pageable
         );
@@ -133,7 +150,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public long count(EmployeeCountRequest request) {
         LocalDate fromDate = request.fromDate() != null ? request.fromDate() : MIN_HIRE_DATE;
 
@@ -193,19 +210,6 @@ public class EmployeeServiceImpl implements EmployeeService {
         employeeRepository.deleteEmployeeById(employee.getId());
     }
 
-    // 삭제 이력 변경 항목
-    private List<ChangeLogDiffRequest> deletedDiffs(Employee employee) {
-        return List.of(
-            new ChangeLogDiffRequest("hireDate", employee.getHireDate().toString(), null),
-            new ChangeLogDiffRequest("name", employee.getName(), null),
-            new ChangeLogDiffRequest("position", employee.getPosition(), null),
-            new ChangeLogDiffRequest("department", employee.getDepartment().getName(), null),
-            new ChangeLogDiffRequest("email", employee.getEmail(), null),
-            new ChangeLogDiffRequest("employeeNumber", employee.getEmployeeNumber(), null),
-            new ChangeLogDiffRequest("status", employee.getStatus().name(), null)
-        );
-    }
-
     // 비율 계산하기 (소수점 둘째자리)
     private double calculatePercentage(Long count, long total) {
         return BigDecimal.valueOf(count * 100)
@@ -215,7 +219,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
-    public EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile) {
+    public EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile, String ipAddress) {
         // 1. 직원 존재 여부 검증
         Employee employee = employeeRepository.findById(id)
             .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
@@ -227,6 +231,10 @@ public class EmployeeServiceImpl implements EmployeeService {
             throw new IllegalArgumentException("이미 사용 중인 이메일 입니다.");
         }
 
+        // 4. 수정 전 값 복사 (스냅샷)
+        Map<String, String> before = snapshot(employee);
+
+        // 5. 직원 수정
         employee.update(
             request.name(),
             request.email(),
@@ -235,6 +243,18 @@ public class EmployeeServiceImpl implements EmployeeService {
             request.hireDate(),
             request.status()
         );
+
+        // 6. 바뀐 항목만 비교 후, 저장
+        List<ChangeLogDiffRequest> diffs = compare(before, snapshot(employee));
+        if (!diffs.isEmpty()) {
+            changeLogService.create(
+                ChangeLogType.UPDATED,
+                employee,
+                request.memo(),
+                ipAddress,
+                diffs
+            );
+        }
 
         return employeeMapper.toDto(employee);
     }
@@ -265,15 +285,40 @@ public class EmployeeServiceImpl implements EmployeeService {
         return employeeNumber;
     }
 
+    // 등록 이력: 모든 항목이 "없음 -> 등록값"
     private List<ChangeLogDiffRequest> createdDiffs(Employee employee) {
-        return List.of(
-            new ChangeLogDiffRequest("hireDate", null, employee.getHireDate().toString()),
-            new ChangeLogDiffRequest("name", null, employee.getName()),
-            new ChangeLogDiffRequest("position", null, employee.getPosition()),
-            new ChangeLogDiffRequest("department", null, employee.getDepartment().getName()),
-            new ChangeLogDiffRequest("email", null, employee.getEmail()),
-            new ChangeLogDiffRequest("employeeNumber", null, employee.getEmployeeNumber()),
-            new ChangeLogDiffRequest("status", null, employee.getStatus().name())
-        );
+        return compare(Map.of(), snapshot(employee));
     }
+
+    // 삭제 이력: 모든 항목이 "삭제 전 값 -> 없음"
+    private List<ChangeLogDiffRequest> deletedDiffs(Employee employee) {
+        return compare(snapshot(employee), Map.of());
+    }
+
+    // 직원의 현재 값 항목 Map
+    private Map<String, String> snapshot(Employee employee) {
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put(HIRE_DATE, employee.getHireDate().toString());
+        values.put(NAME, employee.getName());
+        values.put(POSITION, employee.getPosition());
+        values.put(DEPARTMENT, employee.getDepartment().getName());
+        values.put(EMAIL, employee.getEmail());
+        values.put(EMPLOYEE_NUMBER, employee.getEmployeeNumber());
+        values.put(STATUS, employee.getStatus().toString());
+        return values;
+    }
+
+    // 전, 후 값 비교 -> 차이 있는 것 항목으로
+    private List<ChangeLogDiffRequest> compare(Map<String, String> before, Map<String, String> after) {
+        List<ChangeLogDiffRequest> diffs = new ArrayList<>();
+        for (String property : PROPERTIES) {
+            String beforeValue = before.get(property);
+            String afterValue = after.get(property);
+            if (!Objects.equals(beforeValue, afterValue)) {
+                diffs.add(new ChangeLogDiffRequest(property, beforeValue, afterValue));
+            }
+        }
+        return diffs;
+    }
+
 }
