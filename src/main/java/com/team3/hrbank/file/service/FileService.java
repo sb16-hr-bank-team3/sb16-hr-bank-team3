@@ -1,18 +1,14 @@
 package com.team3.hrbank.file.service;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
 import jakarta.annotation.PostConstruct;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
-/**
- * 파일 저장·조회를 맡는 서비스.
- * 로컬 디스크 저장도 이 안에서 처리한다.
- */
+// 파일 저장·조회를 맡는 서비스.
+// 로컬 디스크 저장도 이 안에서 처리한다.
 @Service
 public class FileService {
 
@@ -21,10 +17,8 @@ public class FileService {
     @Value("${hrbank.file.storage-path:./data/files}")
     private String storagePath;
 
-    /**
-     * 앱이 시작될 때 한 번 실행된다.
-     * 저장 폴더가 없으면 만들어 둔다. (이미 있으면 그대로 둔다)
-     */
+    // 앱이 시작될 때 한 번 실행된다.
+    // 저장 폴더가 없으면 만들어 둔다. (이미 있으면 그대로 둔다)
     @PostConstruct
     public void init() {
         try {
