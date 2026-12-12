@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,5 +53,16 @@ public class DepartmentController implements DepartmentApi {
         DepartmentDto department = departmentService.update(id, request);
 
         return ResponseEntity.ok(department);
+    }
+
+    @Override
+    @GetMapping(
+        value = "/{id}",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<DepartmentDto> findById(
+        @PathVariable("id") Long id
+    ) {
+        return ResponseEntity.ok(departmentService.findById(id));
     }
 }
