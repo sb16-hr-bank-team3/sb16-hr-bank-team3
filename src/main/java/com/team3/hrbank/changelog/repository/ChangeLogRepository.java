@@ -10,4 +10,7 @@ public interface ChangeLogRepository extends JpaRepository<ChangeLog, Long>,
 
     // 백업 필요 여부 판단용: 주어진 시각 이후 수정 이력이 있는지 확인한다
     boolean existsByCreatedAtAfter(LocalDateTime time);
+
+    // 대시보드용: 기간 안에 생긴 수정 이력 건수를 DB에서 바로 센다
+    long countByCreatedAtBetween(LocalDateTime from, LocalDateTime to);
 }
