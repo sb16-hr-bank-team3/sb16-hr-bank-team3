@@ -20,6 +20,10 @@ public class FileServiceImpl implements FileService {
     // 저장 폴더가 없으면 만들어 둔다. (이미 있으면 그대로 둔다)
     @PostConstruct
     public void init() {
+        // 저장 경로 설정값이 비어 있으면 의도치 않은 위치에 폴더가 생기므로 막는다.
+        if (storagePath == null || storagePath.isBlank()) {
+            throw new IllegalStateException("파일 저장 경로가 설정되지 않았습니다.");
+        }
         try {
             Files.createDirectories(Path.of(storagePath));
         } catch (IOException e) {
