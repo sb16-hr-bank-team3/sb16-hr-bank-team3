@@ -14,7 +14,7 @@ public interface DepartmentRepository extends JpaRepository<Department, Long> {
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
     // 부서 ID 기반 소속 직원 수 집계 (퇴사자 제외)
-// 직원 Entity 전체를 조회하지 않고 DB에서 직접 COUNT 처리
+    // 직원 Entity 전체를 조회하지 않고 DB에서 직접 COUNT 처리
     @Query("""
         SELECT COUNT(e)
         FROM Employee e
