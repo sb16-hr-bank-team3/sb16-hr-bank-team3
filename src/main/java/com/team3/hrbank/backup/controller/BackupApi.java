@@ -1,5 +1,6 @@
 package com.team3.hrbank.backup.controller;
 
+import com.team3.hrbank.backup.dto.request.BackupPageRequest;
 import com.team3.hrbank.backup.dto.request.BackupSearchRequest;
 import com.team3.hrbank.backup.dto.request.BackupSortRequest;
 import com.team3.hrbank.backup.dto.response.BackupDto;
@@ -41,7 +42,7 @@ public interface BackupApi {
 
     @Operation(
         summary = "백업 이력 목록 조회",
-        description = "검색 및 정렬 조건에 해당하는 백업 이력을 조회합니다."
+        description = "검색, 정렬 및 커서 페이지네이션을 적용하여 백업 이력을 조회합니다."
     )
     @ApiResponses({
         @ApiResponse(
@@ -65,13 +66,13 @@ public interface BackupApi {
     })
     CursorPageResponse<BackupDto> getAllBackups(
 
-        // Swagger에서 검색 조건을 개별 파라미터로 표시합니다.
+        // Swagger에 검색 조건을 개별 파라미터로 표시합니다.
         @ParameterObject BackupSearchRequest request,
 
-        // Swagger에서 정렬 조건을 개별 파라미터로 표시합니다.
+        // Swagger에 정렬 조건을 개별 파라미터로 표시합니다.
         @ParameterObject BackupSortRequest sortRequest,
 
-        @Parameter(description = "페이지 크기 (기본값: 10, 최대: 100)")
-        int size
+        // Swagger에 cursor, idAfter, size를 표시합니다.
+        @ParameterObject BackupPageRequest pageRequest
     );
 }

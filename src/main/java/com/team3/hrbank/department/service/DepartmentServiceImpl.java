@@ -2,11 +2,15 @@ package com.team3.hrbank.department.service;
 
 import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
 import com.team3.hrbank.department.dto.request.DepartmentUpdateRequest;
+import com.team3.hrbank.department.dto.request.DepartmentSearchRequest;
 import com.team3.hrbank.department.dto.response.DepartmentDto;
 import com.team3.hrbank.department.entity.Department;
 import com.team3.hrbank.department.mapper.DepartmentMapper;
 import com.team3.hrbank.department.repository.DepartmentRepository;
+import com.team3.hrbank.global.dto.CursorPageResponse;
 
+import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 import lombok.RequiredArgsConstructor;
@@ -29,6 +33,8 @@ public class DepartmentServiceImpl implements DepartmentService {
 
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
+    private final DepartmentPagination departmentPagination;
+    private final DepartmentEmployeeCount departmentEmployeeCount;
 
     @Override
     @Transactional
@@ -142,6 +148,36 @@ public class DepartmentServiceImpl implements DepartmentService {
 
         // 3. Response DTO 변환 및 반환
         return departmentMapper.toDto(department, employeeCount);
+    }
+
+    @Override
+    public CursorPageResponse<DepartmentDto> findAll(DepartmentSearchRequest request) {
+
+        // 1. 검색, 정렬 및 커서 기반 부서 목록 조회
+        DepartmentPageResult page =
+            departmentPagination.findPage(request);
+
+        // 2. 현재 페이지에 포함된 부서의 소속 직원 수 일괄 집계
+        Map<Long, Long> employeeCounts =
+            departmentEmployeeCount.countByDepartments(page.content());
+
+        // 3. 조회된 부서와 직원 수를 응답 DTO로 변환
+        List<DepartmentDto> content = page.content().stream()
+            .map(department -> departmentMapper.toDto(
+                department,
+                employeeCounts.get(department.getId())
+            ))
+            .toList();
+
+        // 4. 최종 커서 페이지 응답 반환
+        return new CursorPageResponse<>(
+            content,
+            page.nextCursor(),
+            page.nextIdAfter(),
+            page.size(),
+            page.totalElements(),
+            page.hasNext()
+        );
     }
 
     // DB 제약조건 위반이 부서 이름 중복에 해당하는지 확인
