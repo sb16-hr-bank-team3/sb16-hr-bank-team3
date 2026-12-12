@@ -8,8 +8,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import com.team3.hrbank.employee.entity.Employee;
-import com.team3.hrbank.employee.repository.EmployeeRepository;
 import lombok.RequiredArgsConstructor;
+import com.team3.hrbank.backup.repository.BackupEmployeeRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 // 직원 데이터의 CSV 변환 및 파일 생성을 담당하는 서비스
 public class EmployeeCsvService {
-    private final EmployeeRepository employeeRepository;
+    private final BackupEmployeeRepository employeeRepository;
 
     // 한 번에 조회할 최대 직원 수를 정의합니다.
     private static final int BATCH_SIZE = 1000;

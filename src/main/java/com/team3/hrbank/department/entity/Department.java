@@ -35,9 +35,15 @@ public class Department extends BaseUpdatableEntity {
     private LocalDate establishedDate;
 
     public Department(
-        String name,
-        String description,
-        LocalDate establishedDate
+        String name, String description, LocalDate establishedDate
+    ) {
+        this.name = name;
+        this.description = description;
+        this.establishedDate = establishedDate;
+    }
+
+    public void update(
+        String name, String description, LocalDate establishedDate
     ) {
         this.name = name;
         this.description = description;
