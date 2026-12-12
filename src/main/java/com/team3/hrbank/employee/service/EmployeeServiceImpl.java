@@ -1,5 +1,8 @@
 package com.team3.hrbank.employee.service;
 
+import com.team3.hrbank.changelog.dto.request.ChangeLogDiffRequest;
+import com.team3.hrbank.changelog.entity.ChangeLogType;
+import com.team3.hrbank.changelog.service.ChangeLogService;
 import com.team3.hrbank.department.entity.Department;
 import com.team3.hrbank.department.repository.DepartmentRepository;
 import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
@@ -39,6 +42,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
     private final EmployeeMapper employeeMapper;
+    private final ChangeLogService changeLogService;
     // 정렬 가능한 필드 하나로 묶기 (API 문서 기준)
     private static final Set<String> SORT_FIELDS = Set.of("name", "employeeNumber", "hireDate");
     private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
@@ -46,7 +50,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
-    public EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile) {
+    public EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile, String ipAddress) {
         // 1. 이메일 중복 확인(대소문자 구분 X)
         if (employeeRepository.existsByEmailIgnoreCase(request.email())) {
             throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
@@ -57,7 +61,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             .orElseThrow(() -> new NoSuchElementException("부서를 찾을 수 없습니다."));
 
         // 3. 직원 저장
-        Employee employee = new Employee(
+        Employee employee = employeeRepository.save(new Employee(
             request.name(),
             request.email(),
             generateEmployeeNumber(request.hireDate()),
@@ -65,9 +69,19 @@ public class EmployeeServiceImpl implements EmployeeService {
             request.hireDate(),
             department,
             null // 일단 null로 둔다 (#68과 연동)
+        ));
+
+        // 4. 등록 이력 저장
+
+        changeLogService.create(
+            ChangeLogType.CREATED,
+            employee,
+            request.memo(),
+            ipAddress,
+            createdDiffs(employee)
         );
 
-        return employeeMapper.toDto(employeeRepository.save(employee));
+        return employeeMapper.toDto(employee);
     }
 
     @Override
@@ -215,5 +229,17 @@ public class EmployeeServiceImpl implements EmployeeService {
             employeeNumber = "EMP-" + hireDate.getYear() + "-" + System.nanoTime();
         } while (employeeRepository.existsByEmployeeNumber(employeeNumber));
         return employeeNumber;
+    }
+
+    private List<ChangeLogDiffRequest> createdDiffs(Employee employee) {
+        return List.of(
+            new ChangeLogDiffRequest("hireDate", null, employee.getHireDate().toString()),
+            new ChangeLogDiffRequest("name", null, employee.getName()),
+            new ChangeLogDiffRequest("position", null, employee.getPosition()),
+            new ChangeLogDiffRequest("department", null, employee.getDepartment().getName()),
+            new ChangeLogDiffRequest("email", null, employee.getEmail()),
+            new ChangeLogDiffRequest("employeeNumber", null, employee.getEmployeeNumber()),
+            new ChangeLogDiffRequest("status", null, employee.getStatus().name())
+        );
     }
 }
