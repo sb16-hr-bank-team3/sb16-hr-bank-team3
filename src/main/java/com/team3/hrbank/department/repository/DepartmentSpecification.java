@@ -3,6 +3,7 @@ package com.team3.hrbank.department.repository;
 import com.team3.hrbank.department.entity.Department;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import org.springframework.data.jpa.domain.Specification;
@@ -125,12 +126,12 @@ public final class DepartmentSpecification {
             Path<Long> id = root.get("id");
 
             // 주 정렬 기준값이 커서 이후에 있는 경우
-            var valuePassed = asc
+            Predicate valuePassed = asc
                 ? criteriaBuilder.greaterThan(path, cursorValue)
                 : criteriaBuilder.lessThan(path, cursorValue);
 
             // 주 정렬 기준값이 동일한 경우 ID 비교
-            var idPassed = asc
+            Predicate idPassed = asc
                 ? criteriaBuilder.greaterThan(id, idAfter)
                 : criteriaBuilder.lessThan(id, idAfter);
 
