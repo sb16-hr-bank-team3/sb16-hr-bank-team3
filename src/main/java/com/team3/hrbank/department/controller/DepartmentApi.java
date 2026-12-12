@@ -1,6 +1,7 @@
 package com.team3.hrbank.department.controller;
 
 import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
+import com.team3.hrbank.department.dto.request.DepartmentUpdateRequest;
 import com.team3.hrbank.department.dto.response.DepartmentDto;
 import com.team3.hrbank.global.exception.ErrorResponse;
 
@@ -26,6 +27,24 @@ public interface DepartmentApi {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<DepartmentDto> createDepartment(DepartmentCreateRequest request);
+
+    @Operation(
+        summary = "부서 수정",
+        description = "부서 정보를 수정합니다."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "수정 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 중복된 이름",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "부서를 찾을 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<DepartmentDto> updateDepartment(
+        @Parameter(description = "부서 ID", required = true) Long id,
+        DepartmentUpdateRequest request
+    );
 
     @Operation(
         summary = "부서 상세 조회",

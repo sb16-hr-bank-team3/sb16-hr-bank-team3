@@ -1,10 +1,12 @@
 package com.team3.hrbank.changelog.controller;
 
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
+import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDto;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -26,4 +28,15 @@ public interface ChangeLogApi {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<CursorPageResponse<ChangeLogDto>> findAll(@ParameterObject ChangeLogSearchRequest request);
+
+    @Operation(summary = "직원 정보 수정 이력 상세 조회",
+        description = "직원 정보 수정 이력의 상세 정보를 조회합니다. 변경 상세 내용이 포함됩니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "404", description = "이력을 찾을 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<ChangeLogDetailDto> findById(@Parameter(description = "이력 ID") Long id);
 }

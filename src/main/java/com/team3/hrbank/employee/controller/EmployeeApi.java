@@ -1,8 +1,11 @@
 package com.team3.hrbank.employee.controller;
 
+import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeDistributionRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
+import com.team3.hrbank.employee.dto.response.EmployeeDistributionDto;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.exception.ErrorResponse;
@@ -19,6 +22,8 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 
 @Tag(name = "직원 관리", description = "직원 관리 API")
 public interface EmployeeApi {
@@ -77,4 +82,28 @@ public interface EmployeeApi {
     })
     ResponseEntity<CursorPageResponse<EmployeeDto>> findAll(@ParameterObject EmployeeSearchRequest request);
 
+    @Operation(
+        summary = "직원 수 조회",
+        description = "지정된 조건에 맞는 직원 수를 조회합니다. " +
+        "상태 필터링 및 입사일 기간 필터링이 가능합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<Long> count(@ParameterObject EmployeeCountRequest request);
+
+    @Operation(
+        summary = "직원 분포 조회",
+        description = "지정된 기준으로 그룹화된 직원 분포를 조회합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 지원하지 않는 그룹화 기준",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<List<EmployeeDistributionDto>> getDistribution(@ParameterObject EmployeeDistributionRequest request);
 }

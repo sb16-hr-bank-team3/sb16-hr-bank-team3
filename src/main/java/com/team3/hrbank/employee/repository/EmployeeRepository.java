@@ -10,11 +10,17 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 
 public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByEmployeeNumber(String employeeNumber);
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+    long countByStatusInAndHireDateBetween(
+      Collection<EmployeeStatus> statuses,
+      LocalDate fromDate,
+      LocalDate toDate
+    );
 
     // 직원 목록 검색: 값이 null인 조건은 통과시키고, 값이 있는 조건만 검사한다
     // 부서는 JOIN FETCH로 같이 가져와 N+1을 막는다
@@ -58,4 +64,23 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
         @Param("statuses") Collection<EmployeeStatus> statuses,
         Pageable pageable
     );
+
+    @Query("""
+           SELECT new com.team3.hrbank.employee.repository.EmployeeGroupCount(d.name, COUNT(e))
+           FROM Employee e
+           JOIN e.department d
+           WHERE e.status = :status
+           GROUP BY d.name
+           ORDER BY COUNT(e) DESC, d.name ASC
+           """)
+    List<EmployeeGroupCount> countByDepartment(@Param("status") EmployeeStatus status);
+
+    @Query("""
+            SELECT new com.team3.hrbank.employee.repository.EmployeeGroupCount(e.position, COUNT(e))
+            FROM Employee e
+            WHERE e.status = :status
+            GROUP BY e.position
+            ORDER BY COUNT(e) DESC, e.position ASC
+            """)
+    List<EmployeeGroupCount> countByPosition(@Param("status") EmployeeStatus status);
 }

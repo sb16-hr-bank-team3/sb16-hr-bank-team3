@@ -2,13 +2,17 @@ package com.team3.hrbank.employee.service;
 
 import com.team3.hrbank.department.entity.Department;
 import com.team3.hrbank.department.repository.DepartmentRepository;
+import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeDistributionRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
+import com.team3.hrbank.employee.dto.response.EmployeeDistributionDto;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
 import com.team3.hrbank.employee.entity.Employee;
 import com.team3.hrbank.employee.entity.EmployeeStatus;
 import com.team3.hrbank.employee.mapper.EmployeeMapper;
+import com.team3.hrbank.employee.repository.EmployeeGroupCount;
 import com.team3.hrbank.employee.repository.EmployeeRepository;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -109,6 +115,54 @@ public class EmployeeServiceImpl implements EmployeeService {
             page.getTotalElements(),    //조건에 맞는 전체 인원
             page.hasNext()              //다음 페이지 여부
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long count(EmployeeCountRequest request) {
+        LocalDate fromDate = request.fromDate() != null ? request.fromDate() : MIN_HIRE_DATE;
+
+        LocalDate toDate;
+        if (request.toDate() != null) {
+            toDate = request.toDate();
+        } else if (request.fromDate() != null) {
+            toDate = LocalDate.now();
+        } else {
+            toDate = MAX_HIRE_DATE;
+        }
+
+        List<EmployeeStatus> statuses = request.status() != null
+            ? List.of(request.status())
+            : List.of(EmployeeStatus.values());
+
+        return employeeRepository.countByStatusInAndHireDateBetween(statuses, fromDate, toDate);
+    }
+
+    @Override
+    public List<EmployeeDistributionDto> getDistribution(EmployeeDistributionRequest request) {
+        List<EmployeeGroupCount> groups = switch (request.groupBy()) {
+            case "position" -> employeeRepository.countByPosition(request.status());
+            default -> employeeRepository.countByDepartment(request.status());
+        };
+
+        long total = groups.stream()
+            .mapToLong(EmployeeGroupCount::count)
+            .sum();
+
+        return groups.stream()
+            .map(group -> new EmployeeDistributionDto(
+                group.groupKey(),
+                group.count(),
+                calculatePercentage(group.count(), total)
+            ))
+            .toList();
+    }
+
+    // 비율 계산하기 (소수점 둘째자리)
+    private double calculatePercentage(Long count, long total) {
+        return BigDecimal.valueOf(count * 100)
+            .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP)
+            .doubleValue();
     }
 
     @Override
