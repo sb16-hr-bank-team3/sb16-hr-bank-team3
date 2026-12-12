@@ -20,7 +20,7 @@ public class DepartmentPagination {
     private final DepartmentRepository departmentRepository;
 
     // 검색 및 정렬 조건을 활용한 커서 기반 페이지 조회
-    public PageResult findPage(DepartmentSearchRequest request) {
+    public DepartmentPageResult findPage(DepartmentSearchRequest request) {
 
         // 1. 기존 요청 DTO의 페이지 크기 사용
         int size = request.size();
@@ -93,7 +93,7 @@ public class DepartmentPagination {
         }
 
         // 9. 페이지 조회 결과 반환
-        return new PageResult(
+        return new DepartmentPageResult(
             content,
             nextCursor,
             nextIdAfter,
@@ -101,16 +101,5 @@ public class DepartmentPagination {
             totalElements,
             hasNext
         );
-    }
-
-    // 부서 목록 페이지 조회 결과
-    public record PageResult(
-        List<Department> content,
-        String nextCursor,
-        Long nextIdAfter,
-        int size,
-        long totalElements,
-        boolean hasNext
-    ) {
     }
 }
