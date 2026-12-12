@@ -1,5 +1,7 @@
 package com.team3.hrbank.file.service;
 
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.repository.FileMetadataRepository;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,15 +11,24 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @Service
 public class FileServiceImpl implements FileService {
 
+    private final FileMetadataRepository fileMetadataRepository;
     private final Path storageDirectory;
 
     public FileServiceImpl(
+        FileMetadataRepository fileMetadataRepository,
         @Value("${hrbank.file.storage-path:./data/files}") String storagePath
     ) {
         if (storagePath == null || storagePath.isBlank()) {
@@ -26,6 +37,7 @@ public class FileServiceImpl implements FileService {
             );
         }
 
+        this.fileMetadataRepository = fileMetadataRepository;
         this.storageDirectory = Path.of(storagePath);
     }
 
@@ -47,35 +59,153 @@ public class FileServiceImpl implements FileService {
         }
     }
 
+    // 직원 프로필 이미지 저장
+    @Override
+    @Transactional
+    public FileMetadata save(MultipartFile file) {
+
+        if (file == null) {
+            throw new IllegalArgumentException(
+                "저장할 파일이 필요합니다."
+            );
+        }
+
+        return saveResource(
+            file.getResource(),
+            file.getOriginalFilename(),
+            file.getContentType()
+        );
+    }
+
+    // 백업 CSV 및 에러 로그 파일 저장
+    @Override
+    @Transactional
+    public FileMetadata save(
+        Path source, String fileName, String contentType
+    ) {
+
+        if (source == null) {
+            throw new IllegalArgumentException(
+                "원본 파일 경로가 필요합니다."
+            );
+        }
+
+        return saveResource(
+            new FileSystemResource(source),
+            fileName,
+            contentType
+        );
+    }
+
+    // 파일 메타데이터와 실제 파일을 함께 저장한다.
+    private FileMetadata saveResource(
+        Resource resource, String fileName, String contentType
+    ) {
+
+        // 원본 파일명에서 경로 정보를 제거한다.
+        String name = StringUtils.getFilename(
+            StringUtils.replace(fileName, "\\", "/")
+        );
+
+        if (!StringUtils.hasText(name) || name.length() > 255) {
+            throw new IllegalArgumentException(
+                "파일명은 1~255자여야 합니다."
+            );
+        }
+
+        // 파일 형식이 없는 경우 기본값을 적용한다.
+        String type = StringUtils.hasText(contentType)
+            ? contentType
+            : "application/octet-stream";
+
+        if (type.length() > 255) {
+            throw new IllegalArgumentException(
+                "파일 형식은 255자 이하여야 합니다."
+            );
+        }
+
+        try (InputStream input = resource.getInputStream()) {
+
+            // 파일 메타데이터를 DB에 저장하고 ID를 발급받는다.
+            FileMetadata saved = fileMetadataRepository.save(
+                new FileMetadata(
+                    name,
+                    type,
+                    resource.contentLength()
+                )
+            );
+
+            // 발급된 ID를 기반으로 실제 파일을 저장한다.
+            saveToDisk(saved.getId(), input);
+
+            // 트랜잭션 롤백 시 파일 삭제 작업을 등록한다.
+            deleteOnRollback(saved.getId());
+
+            return saved;
+
+        } catch (IOException e) {
+
+            log.error("파일 읽기 실패", e);
+
+            throw new IllegalStateException(
+                "파일 저장에 실패했습니다.", e
+            );
+        }
+    }
+
+    // 트랜잭션이 롤백되면 저장된 실제 파일도 삭제한다.
+    private void deleteOnRollback(Long fileId) {
+
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+
+                @Override
+                public void afterCompletion(int status) {
+
+                    if (status != STATUS_ROLLED_BACK) {
+                        return;
+                    }
+
+                    try {
+                        Files.deleteIfExists(
+                            storageDirectory.resolve(fileId.toString())
+                        );
+                    } catch (IOException | SecurityException e) {
+                        log.error(
+                            "롤백 후 파일 삭제 실패 (fileId={})",
+                            fileId,
+                            e
+                        );
+                    }
+                }
+            }
+        );
+    }
+
     // 파일 ID를 기반으로 파일을 로컬 디스크에 저장한다.
     @Override
     public void saveToDisk(Long fileId, InputStream inputStream) {
 
-        // 파일 ID 유효성 검증
         if (fileId == null || fileId <= 0) {
             throw new IllegalArgumentException(
                 "파일 ID는 양수여야 합니다."
             );
         }
 
-        // 입력 스트림 유효성 검증
         if (inputStream == null) {
             throw new IllegalArgumentException(
                 "파일 입력 스트림이 필요합니다."
             );
         }
 
-        // 파일 ID를 파일명으로 사용하여 저장 경로 생성
         Path target = storageDirectory.resolve(fileId.toString());
 
         try {
             writeNewFile(target, inputStream);
         } catch (IOException | RuntimeException e) {
 
-            // 실제 저장 실패 원인을 서버 로그에 기록한다.
             log.error("파일 저장 실패 (fileId={})", fileId, e);
 
-            // 공통 예외 처리기로 전달한다.
             throw new IllegalStateException(
                 "파일 저장에 실패했습니다.", e
             );
@@ -86,14 +216,13 @@ public class FileServiceImpl implements FileService {
     private void writeNewFile(Path target, InputStream inputStream)
         throws IOException {
 
-        // 동일한 파일이 존재하는 경우 덮어쓰기를 방지한다.
+        // 기존 파일 덮어쓰기 방지
         OutputStream output = Files.newOutputStream(
             target, StandardOpenOption.CREATE_NEW
         );
 
         try (output) {
 
-            // 입력 스트림의 데이터를 파일에 기록한다.
             inputStream.transferTo(output);
 
         } catch (IOException | RuntimeException e) {
@@ -102,8 +231,6 @@ public class FileServiceImpl implements FileService {
             try {
                 Files.deleteIfExists(target);
             } catch (IOException | SecurityException cleanupError) {
-
-                // 파일 삭제 실패 시 최초 예외를 유지한다.
                 e.addSuppressed(cleanupError);
             }
 
