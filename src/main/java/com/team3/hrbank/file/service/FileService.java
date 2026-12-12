@@ -1,11 +1,18 @@
 package com.team3.hrbank.file.service;
 
+import com.team3.hrbank.file.entity.FileMetadata;
 import java.io.InputStream;
+import java.nio.file.Path;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface FileService {
 
-    // 발급된 파일 ID를 이름으로 저장한다.
-    // 입력 스트림은 호출한 쪽에서 닫는다.
-    // 파일 저장에 실패하면 IllegalStateException을 던진다.
+    // 직원 프로필 이미지 저장
+    FileMetadata save(MultipartFile file);
+
+    // 백업 CSV 및 에러 로그 파일 저장
+    FileMetadata save(Path source, String fileName, String contentType);
+
+    // 파일 ID 기반 디스크 저장
     void saveToDisk(Long fileId, InputStream inputStream);
 }
