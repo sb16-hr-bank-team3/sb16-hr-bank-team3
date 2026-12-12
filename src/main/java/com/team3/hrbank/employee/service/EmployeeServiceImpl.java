@@ -110,8 +110,8 @@ public class EmployeeServiceImpl implements EmployeeService {
             emptyToNull(request.employeeNumber()),
             emptyToNull(request.departmentName()),
             emptyToNull(request.position()),
-            request.hireDateFrom(),
-            request.hireDateTo(),
+            hireDateFrom,
+            hireDateTo,
             statuses,
             pageable
         );
