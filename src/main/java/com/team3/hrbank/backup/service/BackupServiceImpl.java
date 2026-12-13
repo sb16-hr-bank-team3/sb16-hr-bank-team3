@@ -9,6 +9,7 @@ import com.team3.hrbank.file.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -131,35 +132,42 @@ public class BackupServiceImpl implements BackupService {
 
         log.error("직원 백업 실패 (backupId={}, reason={})", backupId, reason);
 
-        // 로그 저장까지 실패하면 새 트랜잭션에서 상태와 종료 시간만 반영합니다.
-        if (!trySaveFailure(backupId, failedAt, reason, cause)) {
-            trySaveFailure(backupId, failedAt, null, cause);
+        try {
+            try {
+                saveFailure(backupId, failedAt, reason, cause);
+            } catch (TransientDataAccessException transientError) {
+                // 일시적인 DB 오류는 에러 로그를 포함해 한 번 더 시도합니다.
+                recordSecondaryError(backupId, cause, transientError);
+                saveFailure(backupId, failedAt, reason, cause);
+            }
+        } catch (RuntimeException historyError) {
+            recordSecondaryError(backupId, cause, historyError);
         }
     }
 
-    private boolean trySaveFailure(
+    private void saveFailure(
         Long backupId, Instant failedAt, String reason, Exception cause
     ) {
 
         try {
             backupHistoryService.fail(backupId, failedAt, reason);
-            return true;
+        } catch (BackupErrorLogException logError) {
+            recordSecondaryError(backupId, cause, logError);
 
-        } catch (RuntimeException historyError) {
-
-            // 이력 저장 실패가 최초 백업 예외를 덮어쓰지 않도록 합니다.
-            if (historyError != cause) {
-                cause.addSuppressed(historyError);
-            }
-
-            log.error(
-                "백업 실패 이력 저장 실패 (backupId={}, withErrorLog={}, exception={})",
-                backupId,
-                reason != null,
-                historyError.getClass().getName()
-            );
-            return false;
+            // 파일 작성에 실패한 경우에만 새 트랜잭션에서 상태와 종료 시간을 저장합니다.
+            backupHistoryService.fail(backupId, failedAt, null);
         }
+    }
+
+    private void recordSecondaryError(Long backupId, Exception cause, RuntimeException error) {
+        if (error != cause) {
+            cause.addSuppressed(error);
+        }
+        log.error(
+            "백업 실패 처리 중 오류 (backupId={}, exception={})",
+            backupId,
+            error.getClass().getName()
+        );
     }
 
     // CSV 파일 저장과 백업 완료 처리를 하나의 트랜잭션으로 수행합니다.

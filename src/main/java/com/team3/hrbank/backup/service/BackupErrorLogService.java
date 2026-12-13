@@ -36,8 +36,14 @@ public class BackupErrorLogService {
                 "backup-error-" + backupId + ".log",
                 "text/plain"
             );
-        } catch (IOException e) {
-            throw new UncheckedIOException("백업 에러 로그 작성에 실패했습니다.", e);
+        } catch (IOException | UncheckedIOException | SecurityException e) {
+            throw new BackupErrorLogException(e);
+        } catch (IllegalStateException e) {
+            // FileService가 감싼 파일 오류만 구분하고 트랜잭션 오류는 그대로 전달합니다.
+            if (e.getCause() instanceof IOException || e.getCause() instanceof SecurityException) {
+                throw new BackupErrorLogException(e);
+            }
+            throw e;
         }
     }
 }
