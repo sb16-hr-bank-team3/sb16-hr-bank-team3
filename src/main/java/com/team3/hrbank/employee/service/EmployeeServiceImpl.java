@@ -26,6 +26,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.service.FileService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -47,6 +49,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final DepartmentRepository departmentRepository;
     private final EmployeeMapper employeeMapper;
     private final ChangeLogService changeLogService;
+    private final FileService fileService;
 
     // 수정 이력 변경 항목 상수화
     private static final String HIRE_DATE = "hireDate";
@@ -79,7 +82,10 @@ public class EmployeeServiceImpl implements EmployeeService {
         Department department = departmentRepository.findById(request.departmentId())
             .orElseThrow(() -> new NoSuchElementException("부서를 찾을 수 없습니다."));
 
-        // 3. 직원 저장
+        // 3. 프로필 이미지 저장
+        FileMetadata profileImage = saveProfileImage(profile);
+
+        // 4. 직원 저장
         Employee employee = employeeRepository.save(new Employee(
             request.name(),
             request.email(),
@@ -87,10 +93,10 @@ public class EmployeeServiceImpl implements EmployeeService {
             request.position(),
             request.hireDate(),
             department,
-            null // 일단 null로 둔다 (#68과 연동)
+            profileImage
         ));
 
-        // 4. 등록 이력 저장
+        // 5. 등록 이력 저장
         changeLogService.create(
             ChangeLogType.CREATED,
             employee,
@@ -244,9 +250,20 @@ public class EmployeeServiceImpl implements EmployeeService {
             request.status()
         );
 
-        // 6. 바뀐 항목만 비교 후, 저장
+        // 6. 이미지 교체
+        FileMetadata newProfileImage = saveProfileImage(profile);
+        if (newProfileImage != null) {
+            //FileMetadata oldProfileImage = employee.getProfileImage();
+            employee.updateProfileImage(newProfileImage);
+            // TODO: FileService에 삭제 메서드가 추가되면 주석을 지우고 커밋과 PR 작성하기
+            //if (oldProfileImage != null) {
+            //    fileService.delete(oldProfileImage.getId());
+            //}
+        }
+
+        // 7. 바뀐 항목만 비교 후, 저장
         List<ChangeLogDiffRequest> diffs = compare(before, snapshot(employee));
-        if (!diffs.isEmpty()) {
+        if (!diffs.isEmpty() || newProfileImage != null) {
             changeLogService.create(
                 ChangeLogType.UPDATED,
                 employee,
@@ -283,6 +300,19 @@ public class EmployeeServiceImpl implements EmployeeService {
             employeeNumber = "EMP-" + hireDate.getYear() + "-" + System.nanoTime();
         } while (employeeRepository.existsByEmployeeNumber(employeeNumber));
         return employeeNumber;
+    }
+
+    // 프로필 이미지 저장 (없으면 null 처리, 이미지 아니면 400 처리)
+    private FileMetadata saveProfileImage(MultipartFile profile) {
+        if (profile == null || profile.isEmpty()) {
+            return null;
+        }
+        String contentType = profile.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new IllegalArgumentException("이미지 형태가 아닙니다.");
+        }
+
+        return fileService.save(profile);
     }
 
     // 등록 이력: 모든 항목이 "없음 -> 등록값"

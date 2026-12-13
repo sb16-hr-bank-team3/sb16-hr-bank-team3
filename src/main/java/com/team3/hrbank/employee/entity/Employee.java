@@ -71,4 +71,9 @@ public class Employee extends BaseUpdatableEntity {
         this.hireDate = hireDate;
         this.status = status;
     }
+
+    // 프로필 이미지 교체
+    public void updateProfileImage(FileMetadata profileImage) {
+        this.profileImage = profileImage;
+    }
 }
