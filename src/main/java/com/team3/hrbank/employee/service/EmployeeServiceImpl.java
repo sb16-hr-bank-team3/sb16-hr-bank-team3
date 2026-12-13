@@ -203,7 +203,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         Employee employee = employeeRepository.findById(id)
             .orElseThrow(() -> new NoSuchElementException("직원을 찾을 수 없습니다."));
 
-        // 2. 삭제 이력 저장 (삭제 전 값이 필요해서 먼저 저장한다)
+        // 2. 프로필 이미지 ID 기억하기(clearAutomatically 이전 영속성 컨텍스트 비우기 이전에 실행되어야 함)
+        Long profileImageId = employee.getProfileImage() != null
+            ? employee.getProfileImage().getId()
+            : null;
+
+        // 3. 삭제 이력 저장 (삭제 전 값이 필요해서 먼저 저장한다)
         changeLogService.create(
             ChangeLogType.DELETED,
             employee,
@@ -212,8 +217,13 @@ public class EmployeeServiceImpl implements EmployeeService {
             deletedDiffs(employee)
         );
 
-        // 3. 직원 삭제 (이력의 employee_id는 DB가 NULL로 바꾸고 이력은 남음)
+        // 4. 직원 삭제 (이력의 employee_id는 DB가 NULL로 바꾸고 이력은 남음)
         employeeRepository.deleteEmployeeById(employee.getId());
+
+        // 5. 프로필 이미지 삭제
+        if (profileImageId != null) {
+            fileService.delete(profileImageId);
+        }
     }
 
     // 비율 계산하기 (소수점 둘째자리)
