@@ -56,7 +56,8 @@ public interface DepartmentRepository extends JpaRepository<Department, Long>,
 
     // 부서 삭제 (JPQL로 DB에서 직접 삭제)
     // 소속 직원이 존재하는 경우 DB FK 제약조건에 의해 삭제가 제한된다.
+    // 실제 삭제된 행의 수를 반환한다. (삭제 성공: 1, 삭제 대상 없음: 0)
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Department d WHERE d.id = :id")
-    void deleteDepartmentById(@Param("id") Long id);
+    int deleteDepartmentById(@Param("id") Long id);
 }
