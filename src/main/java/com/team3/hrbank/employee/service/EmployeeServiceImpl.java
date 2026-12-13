@@ -230,9 +230,9 @@ public class EmployeeServiceImpl implements EmployeeService {
             dates.add(date);
         }
 
-        // 3. 시점별 직원 수와 이전 시점 대비 증감 계산
+        // 3. 시점별 직원 수와 이전 시점 대비 증감 계산 (첫 시점은 비교 대상이 없어 증감 0, 프로토타입 기준)
         List<EmployeeTrendDto> result = new ArrayList<>();
-        long previous = countUntil(plusUnit(from, unit, -1));
+        long previous = countUntil(from);
         for (LocalDate date : dates) {
             long count = countUntil(date);
             long change = count - previous;
