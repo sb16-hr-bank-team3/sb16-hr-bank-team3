@@ -156,7 +156,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public long count(EmployeeCountRequest request) {
         LocalDate fromDate = request.fromDate() != null ? request.fromDate() : MIN_HIRE_DATE;
 
@@ -334,7 +334,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         values.put(DEPARTMENT, employee.getDepartment().getName());
         values.put(EMAIL, employee.getEmail());
         values.put(EMPLOYEE_NUMBER, employee.getEmployeeNumber());
-        values.put(STATUS, employee.getStatus().toString());
+        values.put(STATUS, employee.getStatus().name());
         return values;
     }
 
