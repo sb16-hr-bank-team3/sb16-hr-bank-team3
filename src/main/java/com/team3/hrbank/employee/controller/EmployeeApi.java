@@ -4,9 +4,11 @@ import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeDistributionRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeTrendRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDistributionDto;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.employee.dto.response.EmployeeTrendDto;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -108,6 +110,17 @@ public interface EmployeeApi {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<List<EmployeeDistributionDto>> getDistribution(@ParameterObject EmployeeDistributionRequest request);
+
+    @Operation(summary = "직원 수 추이 조회",
+        description = "지정된 기간과 시간 단위별 직원 수 추이를 조회합니다. 파라미터가 없으면 최근 12개월 데이터를 반환합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<List<EmployeeTrendDto>> getTrend(@ParameterObject EmployeeTrendRequest request);
 
     @Operation(summary = "직원 삭제", description = "직원을 삭제하고 삭제 이력을 저장합니다.")
     @ApiResponses({

@@ -4,9 +4,11 @@ import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeDistributionRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeTrendRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDistributionDto;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.employee.dto.response.EmployeeTrendDto;
 import com.team3.hrbank.employee.service.EmployeeService;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.util.ClientIpUtils;
@@ -83,6 +85,13 @@ public class EmployeeController implements EmployeeApi{
     public ResponseEntity<List<EmployeeDistributionDto>> getDistribution(
             @Valid @ModelAttribute EmployeeDistributionRequest request) {
         return ResponseEntity.ok(employeeService.getDistribution(request));
+    }
+
+    @Override
+    @GetMapping("/stats/trend")
+    public ResponseEntity<List<EmployeeTrendDto>> getTrend(
+        @Valid @ModelAttribute EmployeeTrendRequest request) {
+        return ResponseEntity.ok(employeeService.getTrend(request));
     }
 
     @Override
