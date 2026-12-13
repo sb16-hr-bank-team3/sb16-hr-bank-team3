@@ -249,5 +249,33 @@ public class FileServiceImpl implements FileService {
 
         // 2. 메타 정보 삭제
         fileMetadataRepository.delete(metadata);
+
+        // 3. 트랜잭션이 커밋된 뒤에 디스크 파일 삭제
+        deleteAfterCommit(fileId);
+    }
+
+    // 트랜잭션이 커밋된 뒤에만 실제 파일을 삭제한다.
+    private void deleteAfterCommit(Long fileId) {
+
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+
+                @Override
+                public void afterCommit() {
+
+                    try {
+                        Files.deleteIfExists(
+                            storageDirectory.resolve(fileId.toString())
+                        );
+                    } catch (IOException | SecurityException e) {
+                        log.error(
+                            "커밋 후 파일 삭제 실패 (fileId={})",
+                            fileId,
+                            e
+                        );
+                    }
+                }
+            }
+        );
     }
 }
