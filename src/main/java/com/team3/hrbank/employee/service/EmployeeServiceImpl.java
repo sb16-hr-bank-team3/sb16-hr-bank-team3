@@ -9,14 +9,18 @@ import com.team3.hrbank.employee.dto.request.EmployeeCountRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeCreateRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeDistributionRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeSearchRequest;
+import com.team3.hrbank.employee.dto.request.EmployeeTrendRequest;
 import com.team3.hrbank.employee.dto.request.EmployeeUpdateRequest;
 import com.team3.hrbank.employee.dto.response.EmployeeDistributionDto;
 import com.team3.hrbank.employee.dto.response.EmployeeDto;
+import com.team3.hrbank.employee.dto.response.EmployeeTrendDto;
 import com.team3.hrbank.employee.entity.Employee;
 import com.team3.hrbank.employee.entity.EmployeeStatus;
 import com.team3.hrbank.employee.mapper.EmployeeMapper;
 import com.team3.hrbank.employee.repository.EmployeeGroupCount;
 import com.team3.hrbank.employee.repository.EmployeeRepository;
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.service.FileService;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -26,8 +30,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import com.team3.hrbank.file.entity.FileMetadata;
-import com.team3.hrbank.file.service.FileService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -69,6 +71,12 @@ public class EmployeeServiceImpl implements EmployeeService {
     private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
     private static final LocalDate MAX_HIRE_DATE = LocalDate.of(9999, 12, 31);
     private static final String DELETE_MEMO = "직원 삭제";
+
+    // 직원 수 추이: 기본 조회 구간 수, 최대 시점 수, 집계 대상(재직중, 휴직중)
+    private static final int TREND_DEFAULT_PERIODS = 12;
+    private static final int TREND_MAX_POINTS = 366;
+    private static final List<EmployeeStatus> TREND_STATUSES =
+        List.of(EmployeeStatus.ACTIVE, EmployeeStatus.ON_LEAVE);
 
     @Override
     @Transactional
@@ -197,6 +205,45 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    public List<EmployeeTrendDto> getTrend(EmployeeTrendRequest request) {
+        String unit = request.unit();
+
+        // 1. 기간 기본값 (종료: 오늘, 시작: 종료로부터 12개 구간 전)
+        LocalDate to = request.to() != null ? request.to() : LocalDate.now();
+        LocalDate from = request.from() != null
+            ? request.from()
+            : plusUnit(to, unit, -TREND_DEFAULT_PERIODS);
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("시작 일자는 종료 일자보다 늦을 수 없습니다.");
+        }
+
+        // 2. 시점 목록 (시작일부터 unit 간격으로 종료일까지, 월말 날짜가 밀리지 않도록 시작일 기준으로 계산)
+        List<LocalDate> dates = new ArrayList<>();
+        for (int i = 0; ; i++) {
+            LocalDate date = plusUnit(from, unit, i);
+            if (date.isAfter(to)) {
+                break;
+            }
+            if (dates.size() >= TREND_MAX_POINTS) {
+                throw new IllegalArgumentException("조회 구간이 너무 많습니다. 기간이나 단위를 조정해주세요.");
+            }
+            dates.add(date);
+        }
+
+        // 3. 시점별 직원 수와 이전 시점 대비 증감 계산
+        List<EmployeeTrendDto> result = new ArrayList<>();
+        long previous = countUntil(plusUnit(from, unit, -1));
+        for (LocalDate date : dates) {
+            long count = countUntil(date);
+            long change = count - previous;
+            double changeRate = previous == 0 ? 0.0 : calculatePercentage(change, previous);
+            result.add(new EmployeeTrendDto(date, count, change, changeRate));
+            previous = count;
+        }
+        return result;
+    }
+
+    @Override
     @Transactional
     public void delete(Long id, String ipAddress) {
         // 1. 직원 조회
@@ -221,6 +268,22 @@ public class EmployeeServiceImpl implements EmployeeService {
         return BigDecimal.valueOf(count * 100)
             .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP)
             .doubleValue();
+    }
+
+    // 해당 날짜까지 입사한 재직중, 휴직중 직원 수
+    private long countUntil(LocalDate date) {
+        return employeeRepository.countByStatusInAndHireDateBetween(TREND_STATUSES, MIN_HIRE_DATE, date);
+    }
+
+    // 날짜에 시간 단위만큼 더하기 (음수면 빼기, unit은 요청 검증으로 5가지만 들어옴)
+    private LocalDate plusUnit(LocalDate date, String unit, long amount) {
+        return switch (unit) {
+            case "day" -> date.plusDays(amount);
+            case "week" -> date.plusWeeks(amount);
+            case "quarter" -> date.plusMonths(amount * 3);
+            case "year" -> date.plusYears(amount);
+            default -> date.plusMonths(amount);
+        };
     }
 
     @Override
