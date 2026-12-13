@@ -263,7 +263,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         // 7. 바뀐 항목만 비교 후, 저장
         List<ChangeLogDiffRequest> diffs = compare(before, snapshot(employee));
-        if (!diffs.isEmpty()) {
+        if (!diffs.isEmpty() || newProfileImage != null) {
             changeLogService.create(
                 ChangeLogType.UPDATED,
                 employee,
