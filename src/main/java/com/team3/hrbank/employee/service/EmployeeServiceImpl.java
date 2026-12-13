@@ -17,23 +17,23 @@ import com.team3.hrbank.employee.entity.EmployeeStatus;
 import com.team3.hrbank.employee.mapper.EmployeeMapper;
 import com.team3.hrbank.employee.repository.EmployeeGroupCount;
 import com.team3.hrbank.employee.repository.EmployeeRepository;
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.service.FileService;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import com.team3.hrbank.file.entity.FileMetadata;
-import com.team3.hrbank.file.service.FileService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +60,9 @@ public class EmployeeServiceImpl implements EmployeeService {
     private static final String EMAIL = "email";
     private static final String EMPLOYEE_NUMBER = "employeeNumber";
     private static final String STATUS = "status";
+
+    // 커서 안에서 정렬 값과 id를 구분하는 문자
+    private static final String CURSOR_SEPARATOR = ":";
 
     // 항목들 리스트 (프로토타입 응답 순서와 같게)
     private static final List<String> PROPERTIES =
@@ -134,13 +137,18 @@ public class EmployeeServiceImpl implements EmployeeService {
             ? List.of(request.status())
             : List.of(EmployeeStatus.values());
 
-        // 3. 커서 (cursor와 idAfter가 둘 다 있어야 다음 페이지로 본다)
-        String cursor = emptyToNull(request.cursor());
-        boolean firstPage = cursor == null || request.idAfter() == null;
-        Long idAfter = firstPage ? 0L : request.idAfter();
+        // 3. 커서 (정렬 값과 마지막 id를 함께 담은 값, 이름 끝 공백을 지키기 위해 trim 하지 않음)
+        boolean firstPage = request.cursor() == null || request.cursor().isBlank();
+        String cursor = null;
+        Long idAfter = 0L;
         LocalDate cursorDate = MIN_HIRE_DATE;
-        if (!firstPage && HIRE_DATE.equals(request.sortField())) {
-            cursorDate = parseCursorDate(cursor);
+        if (!firstPage) {
+            CursorInfo cursorInfo = decodeCursor(request.cursor());
+            cursor = cursorInfo.value();
+            idAfter = cursorInfo.id();
+            if (HIRE_DATE.equals(request.sortField())) {
+                cursorDate = parseCursorDate(cursor);
+            }
         }
 
         // 4. 다음 페이지 여부를 알기 위해 size + 1개 조회
@@ -162,7 +170,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         Long nextIdAfter = null;
         if (hasNext) {
             Employee last = employees.get(employees.size() - 1);
-            nextCursor = cursorValue(last, request.sortField());
+            nextCursor = encodeCursor(cursorValue(last, request.sortField()), last.getId());
             nextIdAfter = last.getId();
         }
 
@@ -339,6 +347,28 @@ public class EmployeeServiceImpl implements EmployeeService {
         try {
             return LocalDate.parse(cursor);
         } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
+        }
+    }
+
+    // 커서 정보 (정렬 값 + 마지막 id)
+    private record CursorInfo(String value, Long id) {
+    }
+
+    // 정렬 값과 id를 합쳐 커서 만들기 (한글, 공백이 URL에서 깨지지 않도록 Base64)
+    private String encodeCursor(String value, Long id) {
+        String raw = value + CURSOR_SEPARATOR + id;
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // 커서를 정렬 값과 id로 나누기 (형식이 잘못되면 400)
+    private CursorInfo decodeCursor(String cursor) {
+        try {
+            String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            int index = raw.lastIndexOf(CURSOR_SEPARATOR);
+            return new CursorInfo(raw.substring(0, index), Long.parseLong(raw.substring(index + 1)));
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
             throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
         }
     }
