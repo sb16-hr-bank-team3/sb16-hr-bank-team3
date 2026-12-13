@@ -15,7 +15,7 @@ import java.util.List;
 public interface EmployeeService {
     EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile, String ipAddress);
     EmployeeDto findById(Long id);
-    EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile);
+    EmployeeDto update(Long id, EmployeeUpdateRequest request, MultipartFile profile, String ipAddress);
     CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request);
     long count(EmployeeCountRequest request);
     List<EmployeeDistributionDto> getDistribution(EmployeeDistributionRequest request);

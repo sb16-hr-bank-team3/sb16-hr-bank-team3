@@ -57,9 +57,11 @@ public class EmployeeController implements EmployeeApi{
     public ResponseEntity<EmployeeDto> update(
         @PathVariable Long id,
         @RequestPart("employee") @Valid EmployeeUpdateRequest request,
-        @RequestPart(value = "profile", required = false) MultipartFile profile
+        @RequestPart(value = "profile", required = false) MultipartFile profile,
+        HttpServletRequest httpServletRequest
     ) {
-        return ResponseEntity.ok(employeeService.update(id, request, profile));
+        String ipAddress = ClientIpUtils.getClientIp(httpServletRequest);
+        return ResponseEntity.ok(employeeService.update(id, request, profile, ipAddress));
     }
 
     @Override
