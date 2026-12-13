@@ -8,6 +8,7 @@ import com.team3.hrbank.file.entity.FileMetadata;
 import com.team3.hrbank.file.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -91,7 +92,8 @@ public class BackupServiceImpl implements BackupService {
             new Backup(worker, Instant.now())
         );
 
-        // 임시 CSV 파일의 경로를 저장합니다.
+        // 실패 시 원인을 구분할 수 있도록 현재 작업 단계를 기록합니다.
+        String stage = "직원 조회 및 CSV 생성";
         Path csv = null;
 
         try {
@@ -100,29 +102,12 @@ public class BackupServiceImpl implements BackupService {
             csv = employeeCsvService.createCsvFile();
 
             // CSV 파일을 저장하고 기존 백업 이력을 완료 처리합니다.
+            stage = "CSV 저장 및 백업 완료 처리";
             return completeBackup(backup.getId(), csv);
 
         } catch (IOException | RuntimeException e) {
 
-            // 백업 실패 시 IN_PROGRESS 상태가 유지되지 않도록
-            // 기존 백업 이력을 FAILED 상태로 변경합니다.
-            try {
-                backup.fail(null, Instant.now());
-
-                backupHistoryService.save(backup);
-
-            } catch (RuntimeException historyError) {
-
-                // 실패 이력 저장 중 추가 예외가 발생하더라도
-                // 최초 백업 실패 원인을 유지합니다.
-                e.addSuppressed(historyError);
-            }
-
-            log.error(
-                "직원 백업 실패 (backupId={})",
-                backup.getId(),
-                e
-            );
+            handleBackupFailure(backup, stage, e);
 
             throw new IllegalStateException(
                 "직원 백업에 실패했습니다.",
@@ -142,12 +127,44 @@ public class BackupServiceImpl implements BackupService {
                     // 임시 파일 삭제 실패가 기존 백업 결과에
                     // 영향을 주지 않도록 로그를 기록합니다.
                     log.warn(
-                        "임시 CSV 삭제 실패 (backupId={})",
+                        "임시 CSV 삭제 실패 (backupId={}, exception={})",
                         backup.getId(),
-                        e
+                        e.getClass().getName()
                     );
                 }
             }
+        }
+    }
+
+    // 직원 조회부터 백업 완료 처리까지 발생한 예외를 공통으로 처리합니다.
+    private void handleBackupFailure(Backup backup, String stage, Exception cause) {
+
+        Instant failedAt = Instant.now();
+
+        // 예외 메시지에는 개인정보나 인증 정보가 포함될 수 있으므로
+        // 작업 단계와 예외 유형만 기록합니다.
+        Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(cause);
+        String reason = "%s (exception=%s, cause=%s)".formatted(
+            stage,
+            cause.getClass().getName(),
+            rootCause.getClass().getName()
+        );
+
+        log.error("직원 백업 실패 (backupId={}, reason={})", backup.getId(), reason);
+
+        try {
+            backup.fail(null, failedAt);
+            backupHistoryService.save(backup);
+
+        } catch (RuntimeException historyError) {
+
+            // 이력 저장 실패가 최초 백업 예외를 덮어쓰지 않도록 합니다.
+            cause.addSuppressed(historyError);
+            log.error(
+                "백업 실패 이력 저장 실패 (backupId={}, exception={})",
+                backup.getId(),
+                historyError.getClass().getName()
+            );
         }
     }
 
