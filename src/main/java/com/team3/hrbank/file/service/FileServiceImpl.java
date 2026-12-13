@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.NoSuchElementException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -236,5 +237,17 @@ public class FileServiceImpl implements FileService {
 
             throw e;
         }
+    }
+
+    // 파일 메타 정보 삭제 (디스크 파일은 커밋 후 삭제)
+    @Override
+    @Transactional
+    public void delete(Long fileId) {
+        // 1. 메타 정보 조회 (없으면 404)
+        FileMetadata metadata = fileMetadataRepository.findById(fileId)
+            .orElseThrow(() -> new NoSuchElementException("파일을 찾을 수 없습니다. id=" + fileId));
+
+        // 2. 메타 정보 삭제
+        fileMetadataRepository.delete(metadata);
     }
 }
