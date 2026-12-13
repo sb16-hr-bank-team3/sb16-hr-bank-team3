@@ -23,8 +23,9 @@ record BackupTempFile(Long backupId, Path path) implements AutoCloseable {
 
             // 삭제 실패가 백업 결과나 최초 예외에 영향을 주지 않도록 합니다.
             log.warn(
-                "백업 임시 파일 삭제 실패 (backupId={}, exception={})",
+                "백업 임시 파일 삭제 실패 (backupId={}, file={}, exception={})",
                 backupId,
+                path.getFileName(),
                 e.getClass().getName()
             );
         }

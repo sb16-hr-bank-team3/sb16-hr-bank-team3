@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -116,27 +117,39 @@ public class BackupServiceImpl implements BackupService {
 
         } catch (IOException | RuntimeException e) {
 
-            handleBackupFailure(backup.getId(), stage, e);
+            // 롤백 중 장애가 발생하면 Spring이 최초 예외를 별도로 보관합니다.
+            Throwable original = e;
+            if (e instanceof TransactionSystemException tx
+                && tx.getApplicationException() != null) {
+                original = tx.getApplicationException();
+            }
 
-            throw new IllegalStateException(
+            handleBackupFailure(backup.getId(), stage, original);
+
+            IllegalStateException failure = new IllegalStateException(
                 "직원 백업에 실패했습니다.",
-                e
+                original
             );
+            if (original != e) {
+                failure.addSuppressed(e);
+            }
+            throw failure;
         }
     }
 
     // 직원 조회부터 백업 완료 처리까지 발생한 예외를 공통으로 처리합니다.
-    private void handleBackupFailure(Long backupId, String stage, Exception cause) {
+    private void handleBackupFailure(Long backupId, String stage, Throwable cause) {
 
         Instant failedAt = Instant.now();
 
         // 예외 메시지에는 개인정보나 인증 정보가 포함될 수 있으므로
-        // 작업 단계와 예외 유형만 기록합니다.
+        // 작업 단계와 예외 유형, 프로젝트 코드의 발생 위치만 기록합니다.
         Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(cause);
-        String reason = "%s (exception=%s, cause=%s)".formatted(
+        String reason = "%s (exception=%s, cause=%s, location=%s)".formatted(
             stage,
             cause.getClass().getName(),
-            rootCause.getClass().getName()
+            rootCause.getClass().getName(),
+            findFailureLocation(rootCause)
         );
 
         log.error("직원 백업 실패 (backupId={}, reason={})", backupId, reason);
@@ -149,6 +162,20 @@ public class BackupServiceImpl implements BackupService {
             recordSecondaryError(backupId, cause, historyError);
             log.error("다음 백업 실행 시 실패 이력 복구 필요 (backupId={})", backupId);
         }
+    }
+
+    // 원본 스택 트레이스와 파일 경로는 로그에 포함하지 않습니다.
+    private String findFailureLocation(Throwable cause) {
+        for (StackTraceElement frame : cause.getStackTrace()) {
+            if (frame.getClassName().startsWith("com.team3.hrbank.")) {
+                return "%s.%s:%d".formatted(
+                    frame.getClassName(),
+                    frame.getMethodName(),
+                    frame.getLineNumber()
+                );
+            }
+        }
+        return "unknown";
     }
 
     private void recoverPendingFailure() {
@@ -166,7 +193,7 @@ public class BackupServiceImpl implements BackupService {
         }
     }
 
-    private void saveFailureWithRetry(PendingFailure failure, Exception cause) {
+    private void saveFailureWithRetry(PendingFailure failure, Throwable cause) {
         try {
             saveFailure(failure, cause);
         } catch (TransientDataAccessException transientError) {
@@ -176,9 +203,13 @@ public class BackupServiceImpl implements BackupService {
         }
     }
 
-    private void saveFailure(PendingFailure failure, Exception cause) {
+    private void saveFailure(PendingFailure failure, Throwable cause) {
         try {
-            backupHistoryService.fail(failure.backupId(), failure.failedAt(), failure.reason());
+            backupHistoryService.fail(
+                failure.backupId(),
+                failure.failedAt(),
+                failure.reason()
+            );
         } catch (BackupErrorLogException logError) {
             recordSecondaryError(failure.backupId(), cause, logError);
 
@@ -187,14 +218,15 @@ public class BackupServiceImpl implements BackupService {
         }
     }
 
-    private void recordSecondaryError(Long backupId, Exception cause, RuntimeException error) {
+    private void recordSecondaryError(Long backupId, Throwable cause, RuntimeException error) {
         if (cause != null && error != cause) {
             cause.addSuppressed(error);
         }
         log.error(
-            "백업 실패 처리 중 오류 (backupId={}, exception={})",
+            "백업 실패 처리 중 오류 (backupId={}, exception={}, cause={})",
             backupId,
-            error.getClass().getName()
+            error.getClass().getName(),
+            NestedExceptionUtils.getMostSpecificCause(error).getClass().getName()
         );
     }
 
