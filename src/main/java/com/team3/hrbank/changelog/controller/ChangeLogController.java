@@ -1,5 +1,6 @@
 package com.team3.hrbank.changelog.controller;
 
+import com.team3.hrbank.changelog.dto.request.ChangeLogCountRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDto;
@@ -26,6 +27,12 @@ public class ChangeLogController implements ChangeLogApi {
         @ModelAttribute ChangeLogSearchRequest request
     ) {
         return ResponseEntity.ok(changeLogService.findAll(request));
+    }
+
+    @Override
+    @GetMapping("/count")
+    public ResponseEntity<Long> count(@ModelAttribute ChangeLogCountRequest request) {
+        return ResponseEntity.ok(changeLogService.count(request));
     }
 
     @Override
