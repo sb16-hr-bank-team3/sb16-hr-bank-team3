@@ -5,6 +5,7 @@ import com.team3.hrbank.department.repository.projection.DepartmentEmployeeCount
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,4 +43,20 @@ public interface DepartmentRepository extends JpaRepository<Department, Long>,
     List<DepartmentEmployeeCountProjection> countEmployeesByDepartmentIds(
         @Param("departmentIds") List<Long> departmentIds
     );
+
+    // 부서 삭제 시 소속 직원 존재 여부 확인 (모든 직원 상태 포함)
+    @Query("""
+        SELECT CASE WHEN COUNT(e) > 0 THEN true ELSE false END
+        FROM Employee e
+        WHERE e.department.id = :departmentId
+    """)
+    boolean existsEmployeesByDepartmentId(
+        @Param("departmentId") Long departmentId
+    );
+
+    // 부서 삭제 (JPQL로 DB에서 직접 삭제)
+    // 소속 직원이 존재하는 경우 DB FK 제약조건에 의해 삭제가 제한된다.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM Department d WHERE d.id = :id")
+    void deleteDepartmentById(@Param("id") Long id);
 }
