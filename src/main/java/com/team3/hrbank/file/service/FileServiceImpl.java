@@ -98,6 +98,62 @@ public class FileServiceImpl implements FileService {
         );
     }
 
+    // 파일 ID를 기반으로 파일을 로컬 디스크에 저장한다.
+    @Override
+    public void saveToDisk(Long fileId, InputStream inputStream) {
+
+        if (fileId == null || fileId <= 0) {
+            throw new IllegalArgumentException(
+                "파일 ID는 양수여야 합니다."
+            );
+        }
+
+        if (inputStream == null) {
+            throw new IllegalArgumentException(
+                "파일 입력 스트림이 필요합니다."
+            );
+        }
+
+        Path target = storageDirectory.resolve(fileId.toString());
+
+        try {
+            writeNewFile(target, inputStream);
+        } catch (IOException | RuntimeException e) {
+
+            log.error("파일 저장 실패 (fileId={})", fileId, e);
+
+            throw new IllegalStateException(
+                "파일 저장에 실패했습니다.", e
+            );
+        }
+    }
+
+    // 파일 ID로 메타 정보를 조회한다.
+    // 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    @Transactional(readOnly = true)
+    public FileMetadata findById(Long fileId) {
+        return fileMetadataRepository.findById(fileId)
+            .orElseThrow(() -> new NoSuchElementException(
+                "파일을 찾을 수 없습니다. id=" + fileId
+            ));
+    }
+
+    // 파일 ID로 디스크에 저장된 실제 파일을 읽는다.
+    // 파일이 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    public Resource loadResource(Long fileId) {
+        Path path = storageDirectory.resolve(fileId.toString());
+
+        if (!Files.isRegularFile(path)) {
+            throw new NoSuchElementException(
+                "저장된 파일을 찾을 수 없습니다. id=" + fileId
+            );
+        }
+
+        return new FileSystemResource(path);
+    }
+
     // 파일 메타데이터와 실제 파일을 함께 저장한다.
     private FileMetadata saveResource(
         Resource resource, String fileName, String contentType
@@ -183,47 +239,6 @@ public class FileServiceImpl implements FileService {
         );
     }
 
-    // 파일 ID를 기반으로 파일을 로컬 디스크에 저장한다.
-    @Override
-    public void saveToDisk(Long fileId, InputStream inputStream) {
-
-        if (fileId == null || fileId <= 0) {
-            throw new IllegalArgumentException(
-                "파일 ID는 양수여야 합니다."
-            );
-        }
-
-        if (inputStream == null) {
-            throw new IllegalArgumentException(
-                "파일 입력 스트림이 필요합니다."
-            );
-        }
-
-        Path target = storageDirectory.resolve(fileId.toString());
-
-        try {
-            writeNewFile(target, inputStream);
-        } catch (IOException | RuntimeException e) {
-
-            log.error("파일 저장 실패 (fileId={})", fileId, e);
-
-            throw new IllegalStateException(
-                "파일 저장에 실패했습니다.", e
-            );
-        }
-    }
-
-    // 파일 ID로 메타 정보를 조회한다.
-    // 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
-    @Override
-    @Transactional(readOnly = true)
-    public FileMetadata findById(Long fileId) {
-        return fileMetadataRepository.findById(fileId)
-            .orElseThrow(() -> new NoSuchElementException(
-                "파일을 찾을 수 없습니다. id=" + fileId
-            ));
-    }
-
     // 실제 파일을 로컬 디스크에 저장한다.
     private void writeNewFile(Path target, InputStream inputStream)
         throws IOException {
@@ -248,20 +263,5 @@ public class FileServiceImpl implements FileService {
 
             throw e;
         }
-    }
-
-    // 파일 ID로 디스크에 저장된 실제 파일을 읽는다.
-    // 파일이 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
-    @Override
-    public Resource loadResource(Long fileId) {
-        Path path = storageDirectory.resolve(fileId.toString());
-
-        if (!Files.isRegularFile(path)) {
-            throw new NoSuchElementException(
-                "저장된 파일을 찾을 수 없습니다. id=" + fileId
-            );
-        }
-
-        return new FileSystemResource(path);
     }
 }
