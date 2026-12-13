@@ -36,6 +36,12 @@ public class BackupServiceImpl implements BackupService {
     private final FileService fileService;
     private final PlatformTransactionManager transactionManager;
 
+    // 동기화된 executeBackup에서만 접근하며, 예외 원문이나 직원 데이터는 보관하지 않습니다.
+    private PendingFailure pendingFailure;
+
+    private record PendingFailure(Long backupId, Instant failedAt, String reason) {
+    }
+
     // 가장 최근에 완료된 백업 이력을 조회합니다.
     private Optional<Backup> findLatestCompletedBackup() {
         return backupRepository
@@ -78,6 +84,9 @@ public class BackupServiceImpl implements BackupService {
     // synchronized를 통해 동일한 인스턴스에서 동시 실행을 제한합니다.
     @Override
     public synchronized Backup executeBackup(String worker) {
+
+        // 이 인스턴스에서 실패가 확인된 이력만 다음 백업 전에 복구합니다.
+        recoverPendingFailure();
 
         // 이미 진행 중인 백업이 존재하는지 검증합니다.
         validateNoBackupInProgress();
@@ -132,35 +141,54 @@ public class BackupServiceImpl implements BackupService {
 
         log.error("직원 백업 실패 (backupId={}, reason={})", backupId, reason);
 
+        PendingFailure failure = new PendingFailure(backupId, failedAt, reason);
         try {
-            try {
-                saveFailure(backupId, failedAt, reason, cause);
-            } catch (TransientDataAccessException transientError) {
-                // 일시적인 DB 오류는 에러 로그를 포함해 한 번 더 시도합니다.
-                recordSecondaryError(backupId, cause, transientError);
-                saveFailure(backupId, failedAt, reason, cause);
-            }
+            saveFailureWithRetry(failure, cause);
         } catch (RuntimeException historyError) {
+            pendingFailure = failure;
             recordSecondaryError(backupId, cause, historyError);
+            log.error("다음 백업 실행 시 실패 이력 복구 필요 (backupId={})", backupId);
         }
     }
 
-    private void saveFailure(
-        Long backupId, Instant failedAt, String reason, Exception cause
-    ) {
+    private void recoverPendingFailure() {
+        if (pendingFailure == null) {
+            return;
+        }
 
         try {
-            backupHistoryService.fail(backupId, failedAt, reason);
+            saveFailureWithRetry(pendingFailure, null);
+            pendingFailure = null;
+        } catch (RuntimeException e) {
+            // 복구가 끝나기 전에 새 이력을 생성하거나 복구 대상을 지우지 않습니다.
+            log.error("백업 실패 이력 복구 실패 (backupId={})", pendingFailure.backupId());
+            throw new IllegalStateException("이전 백업 실패 이력을 복구하지 못했습니다.", e);
+        }
+    }
+
+    private void saveFailureWithRetry(PendingFailure failure, Exception cause) {
+        try {
+            saveFailure(failure, cause);
+        } catch (TransientDataAccessException transientError) {
+            // 일시적인 DB 오류는 에러 로그를 포함해 한 번 더 시도합니다.
+            recordSecondaryError(failure.backupId(), cause, transientError);
+            saveFailure(failure, cause);
+        }
+    }
+
+    private void saveFailure(PendingFailure failure, Exception cause) {
+        try {
+            backupHistoryService.fail(failure.backupId(), failure.failedAt(), failure.reason());
         } catch (BackupErrorLogException logError) {
-            recordSecondaryError(backupId, cause, logError);
+            recordSecondaryError(failure.backupId(), cause, logError);
 
             // 파일 작성에 실패한 경우에만 새 트랜잭션에서 상태와 종료 시간을 저장합니다.
-            backupHistoryService.fail(backupId, failedAt, null);
+            backupHistoryService.fail(failure.backupId(), failure.failedAt(), null);
         }
     }
 
     private void recordSecondaryError(Long backupId, Exception cause, RuntimeException error) {
-        if (error != cause) {
+        if (cause != null && error != cause) {
             cause.addSuppressed(error);
         }
         log.error(
