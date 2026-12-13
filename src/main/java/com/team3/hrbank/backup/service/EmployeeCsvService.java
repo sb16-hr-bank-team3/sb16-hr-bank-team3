@@ -99,11 +99,8 @@ public class EmployeeCsvService {
         );
     }
 
-    // 전체 직원 데이터를 포함하는 임시 CSV 파일을 생성합니다.
-    public Path createCsvFile() throws IOException {
-
-        // 고유한 이름을 가진 임시 CSV 파일을 생성합니다.
-        Path path = Files.createTempFile("employee-backup-", ".csv");
+    // 백업 작업에서 준비한 임시 파일에 전체 직원 데이터를 기록합니다.
+    public void writeCsv(Path path) throws IOException {
 
         // UTF-8 인코딩으로 파일을 작성하고 Writer를 자동으로 닫습니다.
         try (BufferedWriter writer = Files.newBufferedWriter(
@@ -116,24 +113,7 @@ public class EmployeeCsvService {
 
             // 직원 데이터를 1,000명씩 조회하여 CSV 파일에 기록합니다.
             writeEmployeeRows(writer);
-
-        } catch (IOException | RuntimeException e) {
-
-            // 파일 쓰기 또는 DB 조회에 실패하면 임시 파일을 삭제합니다.
-            try {
-                Files.deleteIfExists(path);
-            } catch (IOException deleteException) {
-
-                // 파일 삭제 실패로 인해 최초 예외가 사라지지 않도록 합니다.
-                e.addSuppressed(deleteException);
-            }
-
-            // 발생한 예외를 호출한 메서드에 전달합니다.
-            throw e;
         }
-
-        // 생성된 CSV 파일의 경로를 반환합니다.
-        return path;
     }
 
     // 전체 직원 데이터를 분할 조회하여 CSV 파일에 순차적으로 기록합니다.

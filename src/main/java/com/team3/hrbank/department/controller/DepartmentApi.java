@@ -1,8 +1,10 @@
 package com.team3.hrbank.department.controller;
 
 import com.team3.hrbank.department.dto.request.DepartmentCreateRequest;
+import com.team3.hrbank.department.dto.request.DepartmentSearchRequest;
 import com.team3.hrbank.department.dto.request.DepartmentUpdateRequest;
 import com.team3.hrbank.department.dto.response.DepartmentDto;
+import com.team3.hrbank.global.dto.CursorPageResponse;
 import com.team3.hrbank.global.exception.ErrorResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 
 @Tag(name = "부서 관리", description = "부서 관리 API")
@@ -60,5 +63,34 @@ public interface DepartmentApi {
     })
     ResponseEntity<DepartmentDto> findById(
         @Parameter(description = "부서 ID", required = true) Long id
+    );
+
+    @Operation(
+        summary = "부서 목록 조회",
+        description = "부서 목록을 조회합니다.",
+        operationId = "getAllDepartments"
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "조회 성공"
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "잘못된 요청",
+            content = @Content(
+                schema = @Schema(implementation = ErrorResponse.class)
+            )
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "서버 오류",
+            content = @Content(
+                schema = @Schema(implementation = ErrorResponse.class)
+            )
+        )
+    })
+    ResponseEntity<CursorPageResponse<DepartmentDto>> getAllDepartments(
+        @ParameterObject DepartmentSearchRequest request
     );
 }

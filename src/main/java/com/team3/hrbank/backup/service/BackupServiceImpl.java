@@ -8,15 +8,17 @@ import com.team3.hrbank.file.entity.FileMetadata;
 import com.team3.hrbank.file.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -34,6 +36,12 @@ public class BackupServiceImpl implements BackupService {
     private final EmployeeCsvService employeeCsvService;
     private final FileService fileService;
     private final PlatformTransactionManager transactionManager;
+
+    // 동기화된 executeBackup에서만 접근하며, 예외 원문이나 직원 데이터는 보관하지 않습니다.
+    private PendingFailure pendingFailure;
+
+    private record PendingFailure(Long backupId, Instant failedAt, String reason) {
+    }
 
     // 가장 최근에 완료된 백업 이력을 조회합니다.
     private Optional<Backup> findLatestCompletedBackup() {
@@ -78,6 +86,9 @@ public class BackupServiceImpl implements BackupService {
     @Override
     public synchronized Backup executeBackup(String worker) {
 
+        // 이 인스턴스에서 실패가 확인된 이력만 다음 백업 전에 복구합니다.
+        recoverPendingFailure();
+
         // 이미 진행 중인 백업이 존재하는지 검증합니다.
         validateNoBackupInProgress();
 
@@ -91,64 +102,132 @@ public class BackupServiceImpl implements BackupService {
             new Backup(worker, Instant.now())
         );
 
-        // 임시 CSV 파일의 경로를 저장합니다.
-        Path csv = null;
+        // 실패 시 원인을 구분할 수 있도록 현재 작업 단계를 기록합니다.
+        String stage = "직원 조회 및 CSV 생성";
 
-        try {
+        // CSV 작성이나 저장에 실패해도 실패 처리 전에 임시 파일을 삭제합니다.
+        try (BackupTempFile csv = BackupTempFile.create(backup.getId(), ".csv")) {
 
             // 전체 직원 데이터를 분할 조회하여 CSV 파일을 생성합니다.
-            csv = employeeCsvService.createCsvFile();
+            employeeCsvService.writeCsv(csv.path());
 
             // CSV 파일을 저장하고 기존 백업 이력을 완료 처리합니다.
-            return completeBackup(backup.getId(), csv);
+            stage = "CSV 저장 및 백업 완료 처리";
+            return completeBackup(backup.getId(), csv.path());
 
         } catch (IOException | RuntimeException e) {
 
-            // 백업 실패 시 IN_PROGRESS 상태가 유지되지 않도록
-            // 기존 백업 이력을 FAILED 상태로 변경합니다.
-            try {
-                backup.fail(null, Instant.now());
-
-                backupHistoryService.save(backup);
-
-            } catch (RuntimeException historyError) {
-
-                // 실패 이력 저장 중 추가 예외가 발생하더라도
-                // 최초 백업 실패 원인을 유지합니다.
-                e.addSuppressed(historyError);
+            // 롤백 중 장애가 발생하면 Spring이 최초 예외를 별도로 보관합니다.
+            Throwable original = e;
+            if (e instanceof TransactionSystemException tx
+                && tx.getApplicationException() != null) {
+                original = tx.getApplicationException();
             }
 
-            log.error(
-                "직원 백업 실패 (backupId={})",
-                backup.getId(),
-                e
-            );
+            handleBackupFailure(backup.getId(), stage, original);
 
-            throw new IllegalStateException(
+            IllegalStateException failure = new IllegalStateException(
                 "직원 백업에 실패했습니다.",
-                e
+                original
             );
+            if (original != e) {
+                failure.addSuppressed(e);
+            }
+            throw failure;
+        }
+    }
 
-        } finally {
+    // 직원 조회부터 백업 완료 처리까지 발생한 예외를 공통으로 처리합니다.
+    private void handleBackupFailure(Long backupId, String stage, Throwable cause) {
 
-            // 백업 성공 여부와 관계없이 임시 CSV 파일을 삭제합니다.
-            if (csv != null) {
+        Instant failedAt = Instant.now();
 
-                try {
-                    Files.deleteIfExists(csv);
+        // 예외 메시지에는 개인정보나 인증 정보가 포함될 수 있으므로
+        // 작업 단계와 예외 유형, 프로젝트 코드의 발생 위치만 기록합니다.
+        Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(cause);
+        String reason = "%s (exception=%s, cause=%s, location=%s)".formatted(
+            stage,
+            cause.getClass().getName(),
+            rootCause.getClass().getName(),
+            findFailureLocation(rootCause)
+        );
 
-                } catch (IOException | SecurityException e) {
+        log.error("직원 백업 실패 (backupId={}, reason={})", backupId, reason);
 
-                    // 임시 파일 삭제 실패가 기존 백업 결과에
-                    // 영향을 주지 않도록 로그를 기록합니다.
-                    log.warn(
-                        "임시 CSV 삭제 실패 (backupId={})",
-                        backup.getId(),
-                        e
-                    );
-                }
+        PendingFailure failure = new PendingFailure(backupId, failedAt, reason);
+        try {
+            saveFailureWithRetry(failure, cause);
+        } catch (RuntimeException historyError) {
+            pendingFailure = failure;
+            recordSecondaryError(backupId, cause, historyError);
+            log.error("다음 백업 실행 시 실패 이력 복구 필요 (backupId={})", backupId);
+        }
+    }
+
+    // 원본 스택 트레이스와 파일 경로는 로그에 포함하지 않습니다.
+    private String findFailureLocation(Throwable cause) {
+        for (StackTraceElement frame : cause.getStackTrace()) {
+            if (frame.getClassName().startsWith("com.team3.hrbank.")) {
+                return "%s.%s:%d".formatted(
+                    frame.getClassName(),
+                    frame.getMethodName(),
+                    frame.getLineNumber()
+                );
             }
         }
+        return "unknown";
+    }
+
+    private void recoverPendingFailure() {
+        if (pendingFailure == null) {
+            return;
+        }
+
+        try {
+            saveFailureWithRetry(pendingFailure, null);
+            pendingFailure = null;
+        } catch (RuntimeException e) {
+            // 복구가 끝나기 전에 새 이력을 생성하거나 복구 대상을 지우지 않습니다.
+            log.error("백업 실패 이력 복구 실패 (backupId={})", pendingFailure.backupId());
+            throw new IllegalStateException("이전 백업 실패 이력을 복구하지 못했습니다.", e);
+        }
+    }
+
+    private void saveFailureWithRetry(PendingFailure failure, Throwable cause) {
+        try {
+            saveFailure(failure, cause);
+        } catch (TransientDataAccessException transientError) {
+            // 일시적인 DB 오류는 에러 로그를 포함해 한 번 더 시도합니다.
+            recordSecondaryError(failure.backupId(), cause, transientError);
+            saveFailure(failure, cause);
+        }
+    }
+
+    private void saveFailure(PendingFailure failure, Throwable cause) {
+        try {
+            backupHistoryService.fail(
+                failure.backupId(),
+                failure.failedAt(),
+                failure.reason()
+            );
+        } catch (BackupErrorLogException logError) {
+            recordSecondaryError(failure.backupId(), cause, logError);
+
+            // 파일 작성에 실패한 경우에만 새 트랜잭션에서 상태와 종료 시간을 저장합니다.
+            backupHistoryService.fail(failure.backupId(), failure.failedAt(), null);
+        }
+    }
+
+    private void recordSecondaryError(Long backupId, Throwable cause, RuntimeException error) {
+        if (cause != null && error != cause) {
+            cause.addSuppressed(error);
+        }
+        log.error(
+            "백업 실패 처리 중 오류 (backupId={}, exception={}, cause={})",
+            backupId,
+            error.getClass().getName(),
+            NestedExceptionUtils.getMostSpecificCause(error).getClass().getName()
+        );
     }
 
     // CSV 파일 저장과 백업 완료 처리를 하나의 트랜잭션으로 수행합니다.
