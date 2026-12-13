@@ -263,12 +263,11 @@ public class EmployeeServiceImpl implements EmployeeService {
         // 6. 이미지 교체
         FileMetadata newProfileImage = saveProfileImage(profile);
         if (newProfileImage != null) {
-            //FileMetadata oldProfileImage = employee.getProfileImage();
+            FileMetadata oldProfileImage = employee.getProfileImage();
             employee.updateProfileImage(newProfileImage);
-            // TODO: FileService에 삭제 메서드가 추가되면 주석을 지우고 커밋과 PR 작성하기
-            //if (oldProfileImage != null) {
-            //    fileService.delete(oldProfileImage.getId());
-            //}
+            if (oldProfileImage != null) {
+                fileService.delete(oldProfileImage.getId());
+            }
         }
 
         // 7. 바뀐 항목만 비교 후, 저장
