@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 
@@ -41,5 +42,5 @@ public interface FileApi {
     })
     ResponseEntity<Resource> download(
         @Parameter(description = "파일 ID", example = "1") Long id
-    );
+    ) throws IOException;
 }

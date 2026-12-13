@@ -2,6 +2,7 @@ package com.team3.hrbank.file.controller;
 
 import com.team3.hrbank.file.entity.FileMetadata;
 import com.team3.hrbank.file.service.FileService;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -23,7 +24,8 @@ public class FileController implements FileApi {
 
     @Override
     @GetMapping("/{id}/download")
-    public ResponseEntity<Resource> download(@PathVariable Long id) {
+    public ResponseEntity<Resource> download(@PathVariable Long id)
+        throws IOException {
 
         // 1. 파일 메타 정보를 조회한다. (없으면 404)
         FileMetadata metadata = fileService.findById(id);
@@ -36,9 +38,10 @@ public class FileController implements FileApi {
             .filename(metadata.getFileName(), StandardCharsets.UTF_8)
             .build();
 
+        // 4. 길이는 DB 값이 아니라 실제 디스크 파일 크기를 사용한다.
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(metadata.getContentType()))
-            .contentLength(metadata.getSize())
+            .contentLength(resource.contentLength())
             .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
             .body(resource);
     }
