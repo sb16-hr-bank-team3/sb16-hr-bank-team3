@@ -223,6 +223,7 @@ public class FileServiceImpl implements FileService {
                 "파일을 찾을 수 없습니다. id=" + fileId
             ));
     }
+
     // 실제 파일을 로컬 디스크에 저장한다.
     private void writeNewFile(Path target, InputStream inputStream)
         throws IOException {
@@ -247,5 +248,20 @@ public class FileServiceImpl implements FileService {
 
             throw e;
         }
+    }
+
+    // 파일 ID로 디스크에 저장된 실제 파일을 읽는다.
+    // 파일이 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    public Resource loadResource(Long fileId) {
+        Path path = storageDirectory.resolve(fileId.toString());
+
+        if (!Files.isRegularFile(path)) {
+            throw new NoSuchElementException(
+                "저장된 파일을 찾을 수 없습니다. id=" + fileId
+            );
+        }
+
+        return new FileSystemResource(path);
     }
 }
