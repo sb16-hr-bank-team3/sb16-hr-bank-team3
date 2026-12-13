@@ -26,6 +26,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.service.FileService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -43,6 +45,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final DepartmentRepository departmentRepository;
     private final EmployeeMapper employeeMapper;
     private final ChangeLogService changeLogService;
+    private final FileService fileService;
+
     // 정렬 가능한 필드 하나로 묶기 (API 문서 기준)
     private static final Set<String> SORT_FIELDS = Set.of("name", "employeeNumber", "hireDate");
     private static final LocalDate MIN_HIRE_DATE = LocalDate.of(1900, 1, 1);
@@ -61,7 +65,10 @@ public class EmployeeServiceImpl implements EmployeeService {
         Department department = departmentRepository.findById(request.departmentId())
             .orElseThrow(() -> new NoSuchElementException("부서를 찾을 수 없습니다."));
 
-        // 3. 직원 저장
+        // 3. 프로필 이미지 저장
+        FileMetadata profileImage = saveProfileImage(profile);
+
+        // 4. 직원 저장
         Employee employee = employeeRepository.save(new Employee(
             request.name(),
             request.email(),
@@ -69,10 +76,10 @@ public class EmployeeServiceImpl implements EmployeeService {
             request.position(),
             request.hireDate(),
             department,
-            null // 일단 null로 둔다 (#68과 연동)
+            profileImage
         ));
 
-        // 4. 등록 이력 저장
+        // 5. 등록 이력 저장
 
         changeLogService.create(
             ChangeLogType.CREATED,
@@ -264,6 +271,20 @@ public class EmployeeServiceImpl implements EmployeeService {
         } while (employeeRepository.existsByEmployeeNumber(employeeNumber));
         return employeeNumber;
     }
+
+    // 프로필 이미지 저장 (없으면 null 처리, 이미지 아니면 400 처리)
+    private FileMetadata saveProfileImage(MultipartFile profile) {
+        if (profile == null || profile.isEmpty()) {
+            return null;
+        }
+        String contentType = profile.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new IllegalArgumentException("이미지 형태가 아닙니다.");
+        }
+
+        return fileService.save(profile);
+    }
+
 
     private List<ChangeLogDiffRequest> createdDiffs(Employee employee) {
         return List.of(
