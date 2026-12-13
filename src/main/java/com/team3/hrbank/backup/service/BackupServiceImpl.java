@@ -106,18 +106,17 @@ public class BackupServiceImpl implements BackupService {
 
         } catch (IOException | RuntimeException e) {
 
-            handleBackupFailure(backup, stage, e);
+            handleBackupFailure(backup.getId(), stage, e);
 
             throw new IllegalStateException(
                 "직원 백업에 실패했습니다.",
                 e
             );
-
         }
     }
 
     // 직원 조회부터 백업 완료 처리까지 발생한 예외를 공통으로 처리합니다.
-    private void handleBackupFailure(Backup backup, String stage, Exception cause) {
+    private void handleBackupFailure(Long backupId, String stage, Exception cause) {
 
         Instant failedAt = Instant.now();
 
@@ -130,21 +129,36 @@ public class BackupServiceImpl implements BackupService {
             rootCause.getClass().getName()
         );
 
-        log.error("직원 백업 실패 (backupId={}, reason={})", backup.getId(), reason);
+        log.error("직원 백업 실패 (backupId={}, reason={})", backupId, reason);
+
+        // 로그 저장까지 실패하면 새 트랜잭션에서 상태와 종료 시간만 반영합니다.
+        if (!trySaveFailure(backupId, failedAt, reason, cause)) {
+            trySaveFailure(backupId, failedAt, null, cause);
+        }
+    }
+
+    private boolean trySaveFailure(
+        Long backupId, Instant failedAt, String reason, Exception cause
+    ) {
 
         try {
-            backup.fail(null, failedAt);
-            backupHistoryService.save(backup);
+            backupHistoryService.fail(backupId, failedAt, reason);
+            return true;
 
         } catch (RuntimeException historyError) {
 
             // 이력 저장 실패가 최초 백업 예외를 덮어쓰지 않도록 합니다.
-            cause.addSuppressed(historyError);
+            if (historyError != cause) {
+                cause.addSuppressed(historyError);
+            }
+
             log.error(
-                "백업 실패 이력 저장 실패 (backupId={}, exception={})",
-                backup.getId(),
+                "백업 실패 이력 저장 실패 (backupId={}, withErrorLog={}, exception={})",
+                backupId,
+                reason != null,
                 historyError.getClass().getName()
             );
+            return false;
         }
     }
 
