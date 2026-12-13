@@ -15,4 +15,7 @@ public interface FileService {
 
     // 파일 ID 기반 디스크 저장
     void saveToDisk(Long fileId, InputStream inputStream);
+
+    // 파일 ID로 메타 정보 조회
+    FileMetadata findById(Long fileId);
 }

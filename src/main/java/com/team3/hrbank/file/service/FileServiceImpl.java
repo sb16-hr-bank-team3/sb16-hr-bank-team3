@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.NoSuchElementException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -212,6 +213,16 @@ public class FileServiceImpl implements FileService {
         }
     }
 
+    // 파일 ID로 메타 정보를 조회한다.
+    // 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    @Transactional(readOnly = true)
+    public FileMetadata findById(Long fileId) {
+        return fileMetadataRepository.findById(fileId)
+            .orElseThrow(() -> new NoSuchElementException(
+                "파일을 찾을 수 없습니다. id=" + fileId
+            ));
+    }
     // 실제 파일을 로컬 디스크에 저장한다.
     private void writeNewFile(Path target, InputStream inputStream)
         throws IOException {
