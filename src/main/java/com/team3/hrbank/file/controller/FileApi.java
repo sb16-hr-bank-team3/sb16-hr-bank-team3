@@ -23,7 +23,7 @@ public interface FileApi {
         @ApiResponse(
             responseCode = "200",
             description = "다운로드 성공",
-            content = @Content(mediaType = "application/octet-stream")
+            content = @Content(mediaType = "*/*")
         ),
         @ApiResponse(
             responseCode = "404",
