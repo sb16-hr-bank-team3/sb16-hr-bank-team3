@@ -7,8 +7,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.NoSuchElementException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -145,9 +147,28 @@ public class FileServiceImpl implements FileService {
     public Resource loadResource(Long fileId) {
         Path path = storageDirectory.resolve(fileId.toString());
 
-        if (!Files.isRegularFile(path)) {
+        try {
+            // 파일 속성을 읽어 일반 파일인지 확인한다.
+            BasicFileAttributes attributes = Files.readAttributes(
+                path, BasicFileAttributes.class
+            );
+
+            if (!attributes.isRegularFile()) {
+                throw new NoSuchElementException(
+                    "저장된 파일을 찾을 수 없습니다. id=" + fileId
+                );
+            }
+        } catch (NoSuchFileException e) {
+            // 파일이 실제로 없는 경우는 404로 응답한다.
             throw new NoSuchElementException(
                 "저장된 파일을 찾을 수 없습니다. id=" + fileId
+            );
+        } catch (IOException e) {
+            // 권한, 디스크 오류 등 접근 문제는 서버 오류(500)로 응답한다.
+            log.error("파일 속성 확인 실패 (fileId={})", fileId, e);
+
+            throw new IllegalStateException(
+                "파일을 읽는 중 오류가 발생했습니다. id=" + fileId, e
             );
         }
 
