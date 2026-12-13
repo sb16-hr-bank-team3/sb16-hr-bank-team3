@@ -17,7 +17,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -94,16 +93,16 @@ public class BackupServiceImpl implements BackupService {
 
         // 실패 시 원인을 구분할 수 있도록 현재 작업 단계를 기록합니다.
         String stage = "직원 조회 및 CSV 생성";
-        Path csv = null;
 
-        try {
+        // CSV 작성이나 저장에 실패해도 실패 처리 전에 임시 파일을 삭제합니다.
+        try (BackupTempFile csv = BackupTempFile.create(backup.getId(), ".csv")) {
 
             // 전체 직원 데이터를 분할 조회하여 CSV 파일을 생성합니다.
-            csv = employeeCsvService.createCsvFile();
+            employeeCsvService.writeCsv(csv.path());
 
             // CSV 파일을 저장하고 기존 백업 이력을 완료 처리합니다.
             stage = "CSV 저장 및 백업 완료 처리";
-            return completeBackup(backup.getId(), csv);
+            return completeBackup(backup.getId(), csv.path());
 
         } catch (IOException | RuntimeException e) {
 
@@ -114,25 +113,6 @@ public class BackupServiceImpl implements BackupService {
                 e
             );
 
-        } finally {
-
-            // 백업 성공 여부와 관계없이 임시 CSV 파일을 삭제합니다.
-            if (csv != null) {
-
-                try {
-                    Files.deleteIfExists(csv);
-
-                } catch (IOException | SecurityException e) {
-
-                    // 임시 파일 삭제 실패가 기존 백업 결과에
-                    // 영향을 주지 않도록 로그를 기록합니다.
-                    log.warn(
-                        "임시 CSV 삭제 실패 (backupId={}, exception={})",
-                        backup.getId(),
-                        e.getClass().getName()
-                    );
-                }
-            }
         }
     }
 
