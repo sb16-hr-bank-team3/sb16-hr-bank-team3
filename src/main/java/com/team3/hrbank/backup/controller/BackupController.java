@@ -12,6 +12,7 @@ import com.team3.hrbank.global.dto.CursorPageResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,6 +39,14 @@ public class BackupController implements BackupApi {
         Backup backup = backupService.executeBackup(worker);
 
         return backupMapper.toDto(backup);
+    }
+
+    @Override
+    @GetMapping("/latest")
+    public ResponseEntity<BackupDto> getLatestBackup() {
+        return backupQueryService.findLatestCompleted()
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @Override
