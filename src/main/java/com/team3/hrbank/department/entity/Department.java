@@ -10,6 +10,8 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -31,6 +33,8 @@ public class Department extends BaseUpdatableEntity {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    // java.sql.Date 변환 시 과거 시간대에 따라 날짜가 달라지므로 LocalDate를 직접 바인딩한다.
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     @Column(name = "established_date", nullable = false)
     private LocalDate establishedDate;
 
