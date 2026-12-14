@@ -93,4 +93,22 @@ public interface DepartmentApi {
     ResponseEntity<CursorPageResponse<DepartmentDto>> getAllDepartments(
         @ParameterObject DepartmentSearchRequest request
     );
+
+    @Operation(
+        summary = "부서 삭제",
+        description = "부서를 삭제합니다.",
+        operationId = "deleteDepartment"
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "삭제 성공", content = @Content),
+        @ApiResponse(responseCode = "400", description = "소속 직원이 있는 부서는 삭제할 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "부서를 찾을 수 없음",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<Void> deleteDepartment(
+        @Parameter(description = "부서 ID", required = true) Long id
+    );
 }
