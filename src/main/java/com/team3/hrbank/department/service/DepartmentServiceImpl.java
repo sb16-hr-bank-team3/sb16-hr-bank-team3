@@ -9,6 +9,7 @@ import com.team3.hrbank.department.mapper.DepartmentMapper;
 import com.team3.hrbank.department.repository.DepartmentRepository;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,7 +36,10 @@ public class DepartmentServiceImpl implements DepartmentService {
     private static final String DEPARTMENT_NOT_FOUND = "존재하지 않는 부서입니다.";
     private static final String DEPARTMENT_IN_USE = "소속 직원이 있는 부서는 삭제할 수 없습니다.";
     private static final String FOREIGN_KEY_VIOLATION_CODE = "23503";
+    // PostgreSQL 18부터 ON DELETE RESTRICT 위반 시 반환되는 SQLState
+    private static final String RESTRICT_VIOLATION_CODE = "23001";
     private static final String EMPLOYEE_DEPARTMENT_FK = "fk_employees_department";
+
 
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
@@ -240,21 +244,46 @@ public class DepartmentServiceImpl implements DepartmentService {
         return false;
     }
 
+    // 기존 FK 위반 및 PostgreSQL 18의 RESTRICT 위반 여부 확인
+    private boolean isForeignKeyViolation(String sqlState) {
+        return FOREIGN_KEY_VIOLATION_CODE.equals(sqlState)
+            || RESTRICT_VIOLATION_CODE.equals(sqlState);
+    }
+
     // DB 제약조건 위반이 소속 직원의 부서 참조에 해당하는지 확인
     private boolean isEmployeeDepartmentViolation(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+
+            // Hibernate에서 SQLState와 FK 제약조건 이름 확인
             if (cause instanceof ConstraintViolationException violation
-                && FOREIGN_KEY_VIOLATION_CODE.equals(violation.getSQLState())) {
-                if (EMPLOYEE_DEPARTMENT_FK.equalsIgnoreCase(violation.getConstraintName())) {
+                && isForeignKeyViolation(violation.getSQLState())
+                && EMPLOYEE_DEPARTMENT_FK.equalsIgnoreCase(violation.getConstraintName())) {
+                return true;
+            }
+
+            // Hibernate에서 제약조건 이름을 확인하지 못한 경우 JDBC 예외 확인
+            if (cause instanceof SQLException sqlException
+                && isForeignKeyViolation(sqlException.getSQLState())) {
+
+                String message = sqlException.getMessage();
+
+                if (message == null) {
+                    continue;
+                }
+
+                // PostgreSQL의 직원-부서 FK 제약조건 이름 확인
+                if (message.contains("\"" + EMPLOYEE_DEPARTMENT_FK + "\"")) {
                     return true;
                 }
 
                 // 로컬 H2에서는 Hibernate가 FK 이름을 자동 생성한다.
-                String message = violation.getSQLException().getMessage();
-                return message != null && message.toUpperCase(Locale.ROOT)
-                    .contains("EMPLOYEES FOREIGN KEY(DEPARTMENT_ID) REFERENCES");
+                if (message.toUpperCase(Locale.ROOT)
+                    .contains("EMPLOYEES FOREIGN KEY(DEPARTMENT_ID) REFERENCES")) {
+                    return true;
+                }
             }
         }
+
         return false;
     }
 }
