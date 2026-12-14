@@ -8,6 +8,12 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  servlet:
+    multipart:
+      # 업로드 파일 1개 최대 크기 (기본값이 1MB이고 휴대폰 사진이 2~5임을 고려함)
+      max-file-size: 10MB
+      # 요청 전체 최대 크기 (파일 + JSON 고려)
+      max-request-size: 15MB
 
 logging:
   level:
