@@ -17,22 +17,23 @@ import com.team3.hrbank.employee.entity.EmployeeStatus;
 import com.team3.hrbank.employee.mapper.EmployeeMapper;
 import com.team3.hrbank.employee.repository.EmployeeGroupCount;
 import com.team3.hrbank.employee.repository.EmployeeRepository;
+import com.team3.hrbank.file.entity.FileMetadata;
+import com.team3.hrbank.file.service.FileService;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import com.team3.hrbank.file.entity.FileMetadata;
-import com.team3.hrbank.file.service.FileService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,9 @@ public class EmployeeServiceImpl implements EmployeeService {
     private static final String EMAIL = "email";
     private static final String EMPLOYEE_NUMBER = "employeeNumber";
     private static final String STATUS = "status";
+
+    // 커서 안에서 정렬 값과 id를 구분하는 문자
+    private static final String CURSOR_SEPARATOR = ":";
 
     // 항목들 리스트 (프로토타입 응답 순서와 같게)
     private static final List<String> PROPERTIES =
@@ -118,40 +122,76 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     public CursorPageResponse<EmployeeDto> findAll(EmployeeSearchRequest request) {
 
-        // 1. 정렬 기준 만들기
+        // 1. 정렬 기준 만들기 (정렬 필드 + id)
         Sort sort = createSort(request.sortField(), request.sortDirection());
-        Pageable pageable = PageRequest.of(0, request.size(), sort);
+        boolean asc = Sort.Direction.fromString(request.sortDirection()).isAscending();
 
-        // 2. 검색 조건으로 조회하기
+        // 2. 검색 조건 기본값
+        String nameOrEmail = emptyToNull(request.nameOrEmail());
+        String employeeNumber = emptyToNull(request.employeeNumber());
+        String departmentName = emptyToNull(request.departmentName());
+        String position = emptyToNull(request.position());
         LocalDate hireDateFrom = request.hireDateFrom() != null ? request.hireDateFrom() : MIN_HIRE_DATE;
         LocalDate hireDateTo = request.hireDateTo() != null ? request.hireDateTo() : MAX_HIRE_DATE;
         List<EmployeeStatus> statuses = request.status() != null
             ? List.of(request.status())
             : List.of(EmployeeStatus.values());
 
-        Page<Employee> page = employeeRepository.search(
-            emptyToNull(request.nameOrEmail()),
-            emptyToNull(request.employeeNumber()),
-            emptyToNull(request.departmentName()),
-            emptyToNull(request.position()),
-            hireDateFrom,
-            hireDateTo,
-            statuses,
-            pageable
+        // 3. 커서 (정렬 값과 마지막 id를 함께 담은 값, 이름 끝 공백을 지키기 위해 trim 하지 않음)
+        boolean firstPage = request.cursor() == null || request.cursor().isBlank();
+        String cursor = null;
+        Long idAfter = 0L;
+        LocalDate cursorDate = MIN_HIRE_DATE;
+        if (!firstPage) {
+            CursorInfo cursorInfo = decodeCursor(request.cursor());
+            cursor = cursorInfo.value();
+            idAfter = cursorInfo.id();
+            if (HIRE_DATE.equals(request.sortField())) {
+                cursorDate = parseCursorDate(cursor);
+            }
+        }
+
+        // 4. 다음 페이지 여부를 알기 위해 size + 1개 조회
+        int size = request.size();
+        List<Employee> employees = employeeRepository.searchByCursor(
+            nameOrEmail, employeeNumber, departmentName, position,
+            hireDateFrom, hireDateTo, statuses,
+            firstPage, request.sortField(), asc, cursor, cursorDate, idAfter,
+            PageRequest.of(0, size + 1, sort)
         );
 
-        // 3. dto 변환
-        List<EmployeeDto> content = page.getContent().stream()
+        boolean hasNext = employees.size() > size;
+        if (hasNext) {
+            employees = employees.subList(0, size);
+        }
+
+        // 5. 다음 커서 = 이번 페이지 마지막 직원의 정렬 값과 id
+        String nextCursor = null;
+        Long nextIdAfter = null;
+        if (hasNext) {
+            Employee last = employees.get(employees.size() - 1);
+            nextCursor = encodeCursor(cursorValue(last, request.sortField()), last.getId());
+            nextIdAfter = last.getId();
+        }
+
+        // 6. 검색 조건 전체 인원
+        long totalElements = employeeRepository.countBySearch(
+            nameOrEmail, employeeNumber, departmentName, position,
+            hireDateFrom, hireDateTo, statuses
+        );
+
+        // 7. dto 변환
+        List<EmployeeDto> content = employees.stream()
             .map(employeeMapper::toDto)
             .toList();
 
         return new CursorPageResponse<>(
-            content,                    //직원 목록
-            null,                       //nextCursor 자리
-            null,                       //nextIdAfter 자리
-            request.size(),             //페이지 크기
-            page.getTotalElements(),    //조건에 맞는 전체 인원
-            page.hasNext()              //다음 페이지 여부
+            content,          // 직원 목록
+            nextCursor,       // 다음 커서 (정렬 기준 값)
+            nextIdAfter,      // 다음 커서 id
+            size,             // 페이지 크기
+            totalElements,    // 조건에 맞는 전체 인원
+            hasNext           // 다음 페이지 여부
         );
     }
 
@@ -300,6 +340,52 @@ public class EmployeeServiceImpl implements EmployeeService {
             return null;
         }
         return value.trim();
+    }
+
+    // 정렬 기준에 맞는 커서 값 꺼내기
+    private String cursorValue(Employee employee, String sortField) {
+        return switch (sortField) {
+            case EMPLOYEE_NUMBER -> employee.getEmployeeNumber();
+            case HIRE_DATE -> employee.getHireDate().toString();
+            default -> employee.getName();
+        };
+    }
+
+    // 입사일 커서를 날짜로 변환 (형식이 잘못되면 400)
+    private LocalDate parseCursorDate(String cursor) {
+        try {
+            return LocalDate.parse(cursor);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
+        }
+    }
+
+    // 커서 정보 (정렬 값 + 마지막 id)
+    private record CursorInfo(String value, Long id) {
+    }
+
+    // 정렬 값과 id를 합쳐 커서 만들기 (한글, 공백이 URL에서 깨지지 않도록 Base64)
+    private String encodeCursor(String value, Long id) {
+        String raw = value + CURSOR_SEPARATOR + id;
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // 커서를 정렬 값과 id로 나누기 (형식이 잘못되거나 값이 비었거나 id가 0 이하면 400)
+    private CursorInfo decodeCursor(String cursor) {
+        CursorInfo cursorInfo;
+        try {
+            String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            int index = raw.lastIndexOf(CURSOR_SEPARATOR);
+            cursorInfo = new CursorInfo(raw.substring(0, index), Long.parseLong(raw.substring(index + 1)));
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+            throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
+        }
+
+        if (cursorInfo.value().isBlank() || cursorInfo.id() <= 0) {
+            throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
+        }
+        return cursorInfo;
     }
 
     // 사원 번호 생성 메서드 (EMP-입사연도-일련번호, 중복 체크)
