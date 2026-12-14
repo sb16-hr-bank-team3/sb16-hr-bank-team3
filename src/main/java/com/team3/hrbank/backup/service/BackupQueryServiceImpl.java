@@ -5,6 +5,7 @@ import com.team3.hrbank.backup.dto.request.BackupSearchRequest;
 import com.team3.hrbank.backup.dto.request.BackupSortRequest;
 import com.team3.hrbank.backup.dto.response.BackupDto;
 import com.team3.hrbank.backup.entity.Backup;
+import com.team3.hrbank.backup.entity.BackupStatus;
 import com.team3.hrbank.backup.mapper.BackupMapper;
 import com.team3.hrbank.backup.repository.BackupCursorSpecification;
 import com.team3.hrbank.backup.repository.BackupRepository;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +27,12 @@ public class BackupQueryServiceImpl implements BackupQueryService {
 
     private final BackupRepository backupRepository;
     private final BackupMapper backupMapper;
+
+    @Override
+    public Optional<BackupDto> findLatestCompleted() {
+        return backupRepository.findFirstByStatusOrderByEndedAtDesc(BackupStatus.COMPLETED)
+            .map(backupMapper::toDto);
+    }
 
     @Override
     public CursorPageResponse<BackupDto> findAll(

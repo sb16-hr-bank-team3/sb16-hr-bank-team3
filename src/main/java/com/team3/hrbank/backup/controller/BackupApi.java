@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.ResponseEntity;
 
 @Tag(name = "데이터 백업", description = "데이터 백업 관리 API")
 public interface BackupApi {
@@ -39,6 +40,21 @@ public interface BackupApi {
     BackupDto createBackup(
         @Parameter(hidden = true) HttpServletRequest request
     );
+
+    @Operation(
+        summary = "최근 완료된 백업 조회",
+        description = "완료된 백업 중 종료 시간이 가장 최근인 이력을 조회합니다."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "204", description = "완료된 백업 없음", content = @Content),
+        @ApiResponse(
+            responseCode = "500",
+            description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+        )
+    })
+    ResponseEntity<BackupDto> getLatestBackup();
 
     @Operation(
         summary = "백업 이력 목록 조회",
