@@ -362,15 +362,21 @@ public class EmployeeServiceImpl implements EmployeeService {
             .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
-    // 커서를 정렬 값과 id로 나누기 (형식이 잘못되면 400)
+    // 커서를 정렬 값과 id로 나누기 (형식이 잘못되거나 값이 비었거나 id가 0 이하면 400)
     private CursorInfo decodeCursor(String cursor) {
+        CursorInfo cursorInfo;
         try {
             String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
             int index = raw.lastIndexOf(CURSOR_SEPARATOR);
-            return new CursorInfo(raw.substring(0, index), Long.parseLong(raw.substring(index + 1)));
+            cursorInfo = new CursorInfo(raw.substring(0, index), Long.parseLong(raw.substring(index + 1)));
         } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
             throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
         }
+
+        if (cursorInfo.value().isBlank() || cursorInfo.id() <= 0) {
+            throw new IllegalArgumentException("잘못된 커서 값입니다: " + cursor);
+        }
+        return cursorInfo;
     }
 
     // 사원 번호 생성 메서드 (EMP-입사연도-일련번호, 중복 체크)
