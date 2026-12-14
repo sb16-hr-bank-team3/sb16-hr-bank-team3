@@ -1,5 +1,6 @@
 package com.team3.hrbank.changelog.controller;
 
+import com.team3.hrbank.changelog.dto.request.ChangeLogCountRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDto;
@@ -39,4 +40,15 @@ public interface ChangeLogApi {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ChangeLogDetailDto> findById(@Parameter(description = "이력 ID") Long id);
+
+    @Operation(summary = "직원 정보 수정 이력 건수 조회",
+        description = "직원 정보 수정 이력 건수를 조회합니다. 파라미터를 제공하지 않으면 최근 일주일 데이터를 반환합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "조회 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 또는 유효하지 않은 날짜 범위",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "500", description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<Long> count(@ParameterObject ChangeLogCountRequest request);
 }

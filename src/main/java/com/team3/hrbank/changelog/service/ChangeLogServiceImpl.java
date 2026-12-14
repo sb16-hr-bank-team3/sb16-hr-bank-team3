@@ -1,5 +1,6 @@
 package com.team3.hrbank.changelog.service;
 
+import com.team3.hrbank.changelog.dto.request.ChangeLogCountRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogDiffRequest;
 import com.team3.hrbank.changelog.dto.request.ChangeLogSearchRequest;
 import com.team3.hrbank.changelog.dto.response.ChangeLogDetailDto;
@@ -11,8 +12,11 @@ import com.team3.hrbank.changelog.repository.ChangeLogRepository;
 import com.team3.hrbank.changelog.repository.ChangeLogSpecification;
 import com.team3.hrbank.employee.entity.Employee;
 import com.team3.hrbank.global.dto.CursorPageResponse;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
@@ -97,6 +101,26 @@ public class ChangeLogServiceImpl implements ChangeLogService {
         ChangeLog changeLog = changeLogRepository.findById(id)
             .orElseThrow(() -> new NoSuchElementException("수정 이력을 찾을 수 없습니다: " + id));
         return changeLogMapper.toDetailDto(changeLog);
+    }
+
+    // 기간 안의 수정 이력 건수를 조회한다 (대시보드용)
+    @Override
+    @Transactional(readOnly = true)
+    public long count(ChangeLogCountRequest request) {
+        // 1. 기간이 없으면 최근 7일(7일 전 ~ 현재)로 정한다
+        Instant to = request.toDate() != null ? request.toDate() : Instant.now();
+        Instant from = request.fromDate() != null ? request.fromDate() : to.minus(7, ChronoUnit.DAYS);
+
+        // 2. 시작이 종료보다 늦으면 공통 예외 처리기에서 400으로 응답한다
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("시작 일시는 종료 일시보다 늦을 수 없습니다.");
+        }
+
+        // 3. 이력 시각(LocalDateTime)과 비교하도록 목록 조회와 같은 서버 시간대로 바꿔 센다
+        return changeLogRepository.countByCreatedAtBetween(
+            LocalDateTime.ofInstant(from, ZoneId.systemDefault()),
+            LocalDateTime.ofInstant(to, ZoneId.systemDefault())
+        );
     }
 
     // 정렬 기준은 at(이력 시각) 또는 ipAddress만 허용한다
