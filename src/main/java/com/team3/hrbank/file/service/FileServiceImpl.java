@@ -175,6 +175,25 @@ public class FileServiceImpl implements FileService {
         return new FileSystemResource(path);
     }
 
+    // 파일 메타 정보를 삭제하고, 트랜잭션이 커밋된 뒤 디스크 파일도 삭제한다.
+    // 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    @Transactional
+    public void delete(Long fileId) {
+
+        // 1. 메타 정보 조회 (없으면 404)
+        FileMetadata metadata = fileMetadataRepository.findById(fileId)
+            .orElseThrow(() -> new NoSuchElementException(
+                "파일을 찾을 수 없습니다. id=" + fileId
+            ));
+
+        // 2. 메타 정보 삭제
+        fileMetadataRepository.delete(metadata);
+
+        // 3. 트랜잭션이 커밋된 뒤에 디스크 파일 삭제
+        deleteAfterCommit(fileId);
+    }
+
     // 파일 메타데이터와 실제 파일을 함께 저장한다.
     private FileMetadata saveResource(
         Resource resource, String fileName, String contentType
@@ -254,6 +273,43 @@ public class FileServiceImpl implements FileService {
                             fileId,
                             e
                         );
+                    }
+                }
+            }
+        );
+    }
+
+    // 트랜잭션이 커밋된 뒤에만 실제 파일을 삭제한다.
+    // 삭제에 실패하면 최대 3회 재시도하고, 모두 실패하면 로그를 남긴다.
+    private void deleteAfterCommit(Long fileId) {
+
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+
+                @Override
+                public void afterCommit() {
+
+                    for (int attempt = 1; attempt <= 3; attempt++) {
+                        try {
+                            Files.deleteIfExists(
+                                storageDirectory.resolve(fileId.toString())
+                            );
+                            return;
+                        } catch (IOException | SecurityException e) {
+                            if (attempt < 3) {
+                                log.warn(
+                                    "커밋 후 파일 삭제 실패, 재시도 (fileId={}, attempt={}/3)",
+                                    fileId,
+                                    attempt
+                                );
+                            } else {
+                                log.error(
+                                    "커밋 후 파일 삭제 최종 실패 (fileId={})",
+                                    fileId,
+                                    e
+                                );
+                            }
+                        }
                     }
                 }
             }

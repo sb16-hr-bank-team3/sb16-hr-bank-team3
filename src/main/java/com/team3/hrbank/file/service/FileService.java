@@ -22,4 +22,7 @@ public interface FileService {
 
     // 파일 ID로 디스크에 저장된 실제 파일 읽기
     Resource loadResource(Long fileId);
+
+    // 파일 ID로 메타 정보와 디스크 파일 삭제
+    void delete(Long fileId);
 }
