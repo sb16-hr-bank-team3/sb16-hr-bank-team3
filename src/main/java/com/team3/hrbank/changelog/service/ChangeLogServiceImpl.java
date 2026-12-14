@@ -15,7 +15,6 @@ import com.team3.hrbank.global.dto.CursorPageResponse;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -52,7 +51,6 @@ public class ChangeLogServiceImpl implements ChangeLogService {
     @Override
     @Transactional(readOnly = true)
     public CursorPageResponse<ChangeLogDto> findAll(ChangeLogSearchRequest request) {
-        validateCursorPair(request.cursor(), request.idAfter());
         boolean sortByIp = toSortByIp(request.sortField());
         boolean asc = toAsc(request.sortDirection());
         String field = sortByIp ? "ipAddress" : "createdAt";
@@ -62,10 +60,15 @@ public class ChangeLogServiceImpl implements ChangeLogService {
         Specification<ChangeLog> searchSpec = ChangeLogSpecification.search(request);
         long totalElements = changeLogRepository.count(searchSpec);
 
-        // 2. 커서 조건: 이전 페이지 마지막 요소 다음부터
-        Specification<ChangeLog> cursorSpec = sortByIp
-            ? ChangeLogSpecification.afterCursor(field, request.cursor(), request.idAfter(), asc)
-            : ChangeLogSpecification.afterCursor(field, toDateTime(request.cursor()), request.idAfter(), asc);
+        // 2. 커서 조건: 커서(이전 페이지 마지막 이력 id)로 찾은 이력 다음부터
+        // 프론트가 idAfter를 0으로 보내거나 빼는 경우가 있어서, idAfter는 쓰지 않고 커서만으로 찾는다
+        Specification<ChangeLog> cursorSpec = Specification.unrestricted();
+        ChangeLog cursorLog = findCursorLog(request.cursor());
+        if (cursorLog != null) {
+            cursorSpec = sortByIp
+                ? ChangeLogSpecification.afterCursor(field, cursorLog.getIpAddress(), cursorLog.getId(), asc)
+                : ChangeLogSpecification.afterCursor(field, cursorLog.getCreatedAt(), cursorLog.getId(), asc);
+        }
 
         // 3. 정렬: 정렬 값이 같으면 id로 순서를 정한다
         Sort.Direction direction = asc ? Sort.Direction.ASC : Sort.Direction.DESC;
@@ -78,12 +81,12 @@ public class ChangeLogServiceImpl implements ChangeLogService {
         boolean hasNext = rows.size() > size;
         List<ChangeLog> page = hasNext ? rows.subList(0, size) : rows;
 
-        // 5. 다음 요청에 쓸 커서는 이번 페이지 마지막 요소의 값이다
+        // 5. 다음 요청에 쓸 커서는 이번 페이지 마지막 요소의 id다
         String nextCursor = null;
         Long nextIdAfter = null;
         if (hasNext) {
             ChangeLog last = page.get(page.size() - 1);
-            nextCursor = sortByIp ? last.getIpAddress() : last.getCreatedAt().toString();
+            nextCursor = String.valueOf(last.getId());
             nextIdAfter = last.getId();
         }
 
@@ -145,24 +148,20 @@ public class ChangeLogServiceImpl implements ChangeLogService {
         throw new IllegalArgumentException("정렬 방향은 asc 또는 desc만 가능합니다: " + sortDirection);
     }
 
-    // at 정렬일 때 커서는 이전 페이지 마지막 이력의 시각이다
-    private LocalDateTime toDateTime(String cursor) {
+    // 커서는 이전 페이지 마지막 이력의 id다 (없으면 첫 페이지)
+    private ChangeLog findCursorLog(String cursor) {
         if (cursor == null || cursor.isBlank()) {
             return null;
         }
+
+        // 숫자가 아니거나 없는 id면 공통 예외 처리기에서 400으로 응답한다
+        long cursorId;
         try {
-            return LocalDateTime.parse(cursor);
-        } catch (DateTimeParseException e) {
+            cursorId = Long.parseLong(cursor);
+        } catch (NumberFormatException e) {
             throw new IllegalArgumentException("커서 형식이 올바르지 않습니다: " + cursor);
         }
-    }
-
-    // cursor와 idAfter는 한 쌍으로 받는다 (하나만 오면 정렬 값이 같은 이력이 다음 페이지에서 빠질 수 있다)
-    private void validateCursorPair(String cursor, Long idAfter) {
-        boolean hasCursor = cursor != null && !cursor.isBlank();
-        boolean hasIdAfter = idAfter != null;
-        if (hasCursor != hasIdAfter) {
-            throw new IllegalArgumentException("cursor와 idAfter는 함께 보내야 합니다.");
-        }
+        return changeLogRepository.findById(cursorId)
+            .orElseThrow(() -> new IllegalArgumentException("커서에 해당하는 수정 이력이 없습니다: " + cursor));
     }
 }
