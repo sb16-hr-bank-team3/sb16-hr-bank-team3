@@ -7,8 +7,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.NoSuchElementException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -98,6 +100,100 @@ public class FileServiceImpl implements FileService {
         );
     }
 
+    // 파일 ID를 기반으로 파일을 로컬 디스크에 저장한다.
+    @Override
+    public void saveToDisk(Long fileId, InputStream inputStream) {
+
+        if (fileId == null || fileId <= 0) {
+            throw new IllegalArgumentException(
+                "파일 ID는 양수여야 합니다."
+            );
+        }
+
+        if (inputStream == null) {
+            throw new IllegalArgumentException(
+                "파일 입력 스트림이 필요합니다."
+            );
+        }
+
+        Path target = storageDirectory.resolve(fileId.toString());
+
+        try {
+            writeNewFile(target, inputStream);
+        } catch (IOException | RuntimeException e) {
+
+            log.error("파일 저장 실패 (fileId={})", fileId, e);
+
+            throw new IllegalStateException(
+                "파일 저장에 실패했습니다.", e
+            );
+        }
+    }
+
+    // 파일 ID로 메타 정보를 조회한다.
+    // 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    @Transactional(readOnly = true)
+    public FileMetadata findById(Long fileId) {
+        return fileMetadataRepository.findById(fileId)
+            .orElseThrow(() -> new NoSuchElementException(
+                "파일을 찾을 수 없습니다. id=" + fileId
+            ));
+    }
+
+    // 파일 ID로 디스크에 저장된 실제 파일을 읽는다.
+    // 파일이 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    public Resource loadResource(Long fileId) {
+        Path path = storageDirectory.resolve(fileId.toString());
+
+        try {
+            // 파일 속성을 읽어 일반 파일인지 확인한다.
+            BasicFileAttributes attributes = Files.readAttributes(
+                path, BasicFileAttributes.class
+            );
+
+            if (!attributes.isRegularFile()) {
+                throw new NoSuchElementException(
+                    "저장된 파일을 찾을 수 없습니다. id=" + fileId
+                );
+            }
+        } catch (NoSuchFileException e) {
+            // 파일이 실제로 없는 경우는 404로 응답한다.
+            throw new NoSuchElementException(
+                "저장된 파일을 찾을 수 없습니다. id=" + fileId
+            );
+        } catch (IOException e) {
+            // 권한, 디스크 오류 등 접근 문제는 서버 오류(500)로 응답한다.
+            log.error("파일 속성 확인 실패 (fileId={})", fileId, e);
+
+            throw new IllegalStateException(
+                "파일을 읽는 중 오류가 발생했습니다. id=" + fileId, e
+            );
+        }
+
+        return new FileSystemResource(path);
+    }
+
+    // 파일 메타 정보를 삭제하고, 트랜잭션이 커밋된 뒤 디스크 파일도 삭제한다.
+    // 없으면 NoSuchElementException을 던져 404로 응답하게 한다.
+    @Override
+    @Transactional
+    public void delete(Long fileId) {
+
+        // 1. 메타 정보 조회 (없으면 404)
+        FileMetadata metadata = fileMetadataRepository.findById(fileId)
+            .orElseThrow(() -> new NoSuchElementException(
+                "파일을 찾을 수 없습니다. id=" + fileId
+            ));
+
+        // 2. 메타 정보 삭제
+        fileMetadataRepository.delete(metadata);
+
+        // 3. 트랜잭션이 커밋된 뒤에 디스크 파일 삭제
+        deleteAfterCommit(fileId);
+    }
+
     // 파일 메타데이터와 실제 파일을 함께 저장한다.
     private FileMetadata saveResource(
         Resource resource, String fileName, String contentType
@@ -183,34 +279,29 @@ public class FileServiceImpl implements FileService {
         );
     }
 
-    // 파일 ID를 기반으로 파일을 로컬 디스크에 저장한다.
-    @Override
-    public void saveToDisk(Long fileId, InputStream inputStream) {
+    // 트랜잭션이 커밋된 뒤에만 실제 파일을 삭제한다.
+    private void deleteAfterCommit(Long fileId) {
 
-        if (fileId == null || fileId <= 0) {
-            throw new IllegalArgumentException(
-                "파일 ID는 양수여야 합니다."
-            );
-        }
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
 
-        if (inputStream == null) {
-            throw new IllegalArgumentException(
-                "파일 입력 스트림이 필요합니다."
-            );
-        }
+                @Override
+                public void afterCommit() {
 
-        Path target = storageDirectory.resolve(fileId.toString());
-
-        try {
-            writeNewFile(target, inputStream);
-        } catch (IOException | RuntimeException e) {
-
-            log.error("파일 저장 실패 (fileId={})", fileId, e);
-
-            throw new IllegalStateException(
-                "파일 저장에 실패했습니다.", e
-            );
-        }
+                    try {
+                        Files.deleteIfExists(
+                            storageDirectory.resolve(fileId.toString())
+                        );
+                    } catch (IOException | SecurityException e) {
+                        log.error(
+                            "커밋 후 파일 삭제 실패 (fileId={})",
+                            fileId,
+                            e
+                        );
+                    }
+                }
+            }
+        );
     }
 
     // 실제 파일을 로컬 디스크에 저장한다.
@@ -237,45 +328,5 @@ public class FileServiceImpl implements FileService {
 
             throw e;
         }
-    }
-
-    // 파일 메타 정보 삭제 (디스크 파일은 커밋 후 삭제)
-    @Override
-    @Transactional
-    public void delete(Long fileId) {
-        // 1. 메타 정보 조회 (없으면 404)
-        FileMetadata metadata = fileMetadataRepository.findById(fileId)
-            .orElseThrow(() -> new NoSuchElementException("파일을 찾을 수 없습니다. id=" + fileId));
-
-        // 2. 메타 정보 삭제
-        fileMetadataRepository.delete(metadata);
-
-        // 3. 트랜잭션이 커밋된 뒤에 디스크 파일 삭제
-        deleteAfterCommit(fileId);
-    }
-
-    // 트랜잭션이 커밋된 뒤에만 실제 파일을 삭제한다.
-    private void deleteAfterCommit(Long fileId) {
-
-        TransactionSynchronizationManager.registerSynchronization(
-            new TransactionSynchronization() {
-
-                @Override
-                public void afterCommit() {
-
-                    try {
-                        Files.deleteIfExists(
-                            storageDirectory.resolve(fileId.toString())
-                        );
-                    } catch (IOException | SecurityException e) {
-                        log.error(
-                            "커밋 후 파일 삭제 실패 (fileId={})",
-                            fileId,
-                            e
-                        );
-                    }
-                }
-            }
-        );
     }
 }
