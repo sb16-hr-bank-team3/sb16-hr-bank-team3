@@ -47,7 +47,7 @@ class DepartmentControllerTest {
         doThrow(new IllegalArgumentException(message)).when(departmentService).delete(1L);
 
         expectDeleteError(1L, 400, "IllegalArgumentException")
-            .andExpect(jsonPath("$.message").value(message));
+            .andExpect(jsonPath("$.details").value(message));
     }
 
     @Test
@@ -56,7 +56,7 @@ class DepartmentControllerTest {
         doThrow(new NoSuchElementException(message)).when(departmentService).delete(1L);
 
         expectDeleteError(1L, 404, "NoSuchElementException")
-            .andExpect(jsonPath("$.message").value(message));
+            .andExpect(jsonPath("$.details").value(message));
     }
 
     @Test
@@ -71,15 +71,15 @@ class DepartmentControllerTest {
         doThrow(new RuntimeException("서버 오류")).when(departmentService).delete(1L);
 
         expectDeleteError(1L, 500, "RuntimeException")
-            .andExpect(jsonPath("$.message").value("서버 오류"));
+            .andExpect(jsonPath("$.details").value("서버 오류"));
     }
 
-    private ResultActions expectDeleteError(Object id, int statusCode, String details) throws Exception {
+    private ResultActions expectDeleteError(Object id, int statusCode, String exceptionName) throws Exception {
         return mockMvc.perform(delete(DEPARTMENT_URL, id))
             .andExpect(status().is(statusCode))
             .andExpect(jsonPath("$.timestamp").isNotEmpty())
             .andExpect(jsonPath("$.status").value(statusCode))
-            .andExpect(jsonPath("$.message").isNotEmpty())
-            .andExpect(jsonPath("$.details").value(details));
+            .andExpect(jsonPath("$.message").value(exceptionName))
+            .andExpect(jsonPath("$.details").isNotEmpty());
     }
 }

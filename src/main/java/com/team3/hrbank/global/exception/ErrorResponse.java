@@ -9,7 +9,7 @@ import java.time.Instant;
 public record ErrorResponse(
     Instant timestamp, // 에러가 발생한 시각
     int status,         // HTTP 상태 코드 (400, 404, 500 등)
-    String message,    // 에러 내용 (사용자에게 보여줄 한 줄 설명)
-    String details     // 에러 종류 등 자세한 정보
+    String message,    // 예외 이름
+    String details     // 에러 내용 (사용자에게 보여줄 한 줄 설명)
 ) {
 }

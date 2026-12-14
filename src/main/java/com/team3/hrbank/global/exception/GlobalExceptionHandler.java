@@ -75,21 +75,28 @@ public class GlobalExceptionHandler {
 
     /**
      * 상태 코드와 예외로 ErrorResponse 응답을 만든다.
-     * message에는 예외 메시지, details에는 예외 종류 이름을 담는다.
+     * 검증(@Valid) 실패는 DTO에 적은 첫 번째 메시지를 상세 내용으로 쓴다.
      */
     private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, Exception e) {
-        return buildResponse(status, e.getMessage(), e);
+        String details = e.getMessage();
+        if (e instanceof MethodArgumentNotValidException validException
+            && validException.getBindingResult().hasErrors()) {
+            details = validException.getBindingResult().getAllErrors().get(0).getDefaultMessage();
+        }
+        return buildResponse(status, details, e);
     }
 
     /**
-     * 상태 코드와 메시지를 직접 받아 ErrorResponse 응답을 만든다.
+     * 상태 코드와 상세 내용을 받아 ErrorResponse 응답을 만든다.
+     * 프론트엔드는 message의 예외 이름으로 오류 종류를 구분하므로(예: IllegalArgumentException이면 이메일 중복 안내),
+     * message에는 예외 이름, details에는 사용자에게 보여줄 내용을 담는다. (프로토타입 응답 기준)
      */
-    private ResponseEntity<ErrorResponse> buildResponse(HttpStatusCode status, String message, Exception e) {
+    private ResponseEntity<ErrorResponse> buildResponse(HttpStatusCode status, String details, Exception e) {
         ErrorResponse body = new ErrorResponse(
             Instant.now(),
             status.value(),
-            message,
-            e.getClass().getSimpleName()
+            e.getClass().getSimpleName(),
+            details
         );
         return ResponseEntity.status(status).body(body);
     }
