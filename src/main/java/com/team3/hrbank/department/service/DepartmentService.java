@@ -15,4 +15,6 @@ public interface DepartmentService {
     DepartmentDto findById(Long id);
 
     CursorPageResponse<DepartmentDto> findAll(DepartmentSearchRequest request);
+
+    void delete(Long id);
 }
