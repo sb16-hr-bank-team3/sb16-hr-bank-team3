@@ -207,36 +207,40 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     public List<EmployeeTrendDto> getTrend(EmployeeTrendRequest request) {
         String unit = request.unit();
-
-        // 1. 기간 기본값 (종료: 오늘, 시작: 종료로부터 12개 구간 전)
         LocalDate to = request.to() != null ? request.to() : LocalDate.now();
-        LocalDate from = request.from() != null
-            ? request.from()
-            : plusUnit(to, unit, -TREND_DEFAULT_PERIODS);
-        if (from.isAfter(to)) {
-            throw new IllegalArgumentException("시작 일자는 종료 일자보다 늦을 수 없습니다.");
-        }
 
-        // 2. 시점 목록 (시작일부터 unit 간격으로 종료일까지, 월말 날짜가 밀리지 않도록 시작일 기준으로 계산)
+        // 1. 시점 목록
         List<LocalDate> dates = new ArrayList<>();
-        for (int i = 0; ; i++) {
-            LocalDate date = plusUnit(from, unit, i);
-            if (date.isAfter(to)) {
-                break;
+        if (request.from() == null) {
+            // 시작일이 없으면 종료일 기준으로 역산 (마지막 시점이 항상 종료일이 되도록)
+            for (int i = TREND_DEFAULT_PERIODS; i >= 0; i--) {
+                dates.add(plusUnit(to, unit, -i));
             }
-            if (dates.size() >= TREND_MAX_POINTS) {
-                throw new IllegalArgumentException("조회 구간이 너무 많습니다. 기간이나 단위를 조정해주세요.");
+        } else {
+            // 시작일이 있으면 시작일 기준으로 unit 간격 (월말 날짜가 밀리지 않도록 시작일에서 계산)
+            LocalDate from = request.from();
+            if (from.isAfter(to)) {
+                throw new IllegalArgumentException("시작 일자는 종료 일자보다 늦을 수 없습니다.");
             }
-            dates.add(date);
+            for (int i = 0; ; i++) {
+                LocalDate date = plusUnit(from, unit, i);
+                if (date.isAfter(to)) {
+                    break;
+                }
+                if (dates.size() >= TREND_MAX_POINTS) {
+                    throw new IllegalArgumentException("조회 구간이 너무 많습니다. 기간이나 단위를 조정해주세요.");
+                }
+                dates.add(date);
+            }
         }
 
-        // 3. 시점별 직원 수와 이전 시점 대비 증감 계산 (첫 시점은 비교 대상이 없어 증감 0, 프로토타입 기준)
+        // 2. 시점별 직원 수와 이전 시점 대비 증감 계산 (첫 시점은 비교 대상이 없어 증감 0, 프로토타입 기준)
         List<EmployeeTrendDto> result = new ArrayList<>();
-        long previous = countUntil(from);
+        Long previous = null;
         for (LocalDate date : dates) {
             long count = countUntil(date);
-            long change = count - previous;
-            double changeRate = previous == 0 ? 0.0 : calculatePercentage(change, previous);
+            long change = previous == null ? 0 : count - previous;
+            double changeRate = previous == null || previous == 0 ? 0.0 : calculatePercentage(change, previous);
             result.add(new EmployeeTrendDto(date, count, change, changeRate));
             previous = count;
         }

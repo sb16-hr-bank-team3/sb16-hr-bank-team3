@@ -112,7 +112,7 @@ public interface EmployeeApi {
     ResponseEntity<List<EmployeeDistributionDto>> getDistribution(@ParameterObject EmployeeDistributionRequest request);
 
     @Operation(summary = "직원 수 추이 조회",
-        description = "지정된 기간과 시간 단위별 직원 수 추이를 조회합니다. 파라미터가 없으면 최근 12개월 데이터를 반환합니다.")
+        description = "지정된 기간과 시간 단위별 직원 수 추이를 조회합니다. 파라미터가 없으면 최근 12개월 데이터를 반환합니다. 조회 시점은 최대 366개까지 가능합니다.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "조회 성공"),
         @ApiResponse(responseCode = "400", description = "잘못된 요청",
