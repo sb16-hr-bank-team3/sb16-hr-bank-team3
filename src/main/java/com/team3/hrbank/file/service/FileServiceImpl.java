@@ -280,6 +280,7 @@ public class FileServiceImpl implements FileService {
     }
 
     // 트랜잭션이 커밋된 뒤에만 실제 파일을 삭제한다.
+    // 삭제에 실패하면 최대 3회 재시도하고, 모두 실패하면 로그를 남긴다.
     private void deleteAfterCommit(Long fileId) {
 
         TransactionSynchronizationManager.registerSynchronization(
@@ -288,16 +289,27 @@ public class FileServiceImpl implements FileService {
                 @Override
                 public void afterCommit() {
 
-                    try {
-                        Files.deleteIfExists(
-                            storageDirectory.resolve(fileId.toString())
-                        );
-                    } catch (IOException | SecurityException e) {
-                        log.error(
-                            "커밋 후 파일 삭제 실패 (fileId={})",
-                            fileId,
-                            e
-                        );
+                    for (int attempt = 1; attempt <= 3; attempt++) {
+                        try {
+                            Files.deleteIfExists(
+                                storageDirectory.resolve(fileId.toString())
+                            );
+                            return;
+                        } catch (IOException | SecurityException e) {
+                            if (attempt < 3) {
+                                log.warn(
+                                    "커밋 후 파일 삭제 실패, 재시도 (fileId={}, attempt={}/3)",
+                                    fileId,
+                                    attempt
+                                );
+                            } else {
+                                log.error(
+                                    "커밋 후 파일 삭제 최종 실패 (fileId={})",
+                                    fileId,
+                                    e
+                                );
+                            }
+                        }
                     }
                 }
             }
