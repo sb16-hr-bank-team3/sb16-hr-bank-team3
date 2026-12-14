@@ -10,6 +10,7 @@ import com.team3.hrbank.department.repository.DepartmentRepository;
 import com.team3.hrbank.global.dto.CursorPageResponse;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -30,6 +31,11 @@ public class DepartmentServiceImpl implements DepartmentService {
     private static final String DEPARTMENT_NAME_CONSTRAINT = "uk_departments_name";
     private static final String DEPARTMENT_NAME_CI_CONSTRAINT = "uk_departments_name_ci";
     private static final String DUPLICATE_NAME_MESSAGE = "이미 존재하는 부서 이름입니다.";
+
+    private static final String DEPARTMENT_NOT_FOUND = "존재하지 않는 부서입니다.";
+    private static final String DEPARTMENT_IN_USE = "소속 직원이 있는 부서는 삭제할 수 없습니다.";
+    private static final String FOREIGN_KEY_VIOLATION_CODE = "23503";
+    private static final String EMPLOYEE_DEPARTMENT_FK = "fk_employees_department";
 
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
@@ -90,7 +96,7 @@ public class DepartmentServiceImpl implements DepartmentService {
         // 1. 수정 대상 부서 조회 및 존재 여부 검증
         Department department = departmentRepository.findById(id)
             .orElseThrow(() ->
-                new NoSuchElementException("존재하지 않는 부서입니다.")
+                new NoSuchElementException(DEPARTMENT_NOT_FOUND)
             );
 
         // 2. 부서 이름 변경 여부 및 중복 검증
@@ -139,7 +145,7 @@ public class DepartmentServiceImpl implements DepartmentService {
         // 1. 조회 대상 부서 조회 및 존재 여부 검증
         Department department = departmentRepository.findById(id)
             .orElseThrow(() ->
-                new NoSuchElementException("존재하지 않는 부서입니다.")
+                new NoSuchElementException(DEPARTMENT_NOT_FOUND)
             );
 
         // 2. 해당 부서의 소속 직원 수 조회 (퇴사자 제외)
@@ -180,6 +186,35 @@ public class DepartmentServiceImpl implements DepartmentService {
         );
     }
 
+    @Override
+    @Transactional
+    public void delete(Long id) {
+
+        // 1. 삭제 대상 부서 존재 여부 확인
+        if (!departmentRepository.existsById(id)) {
+            throw new NoSuchElementException(DEPARTMENT_NOT_FOUND);
+        }
+
+        // 2. 소속 직원 존재 여부 확인 (퇴사자 포함)
+        if (departmentRepository.existsEmployeesByDepartmentId(id)) {
+            throw new IllegalArgumentException(DEPARTMENT_IN_USE);
+        }
+
+        // 3. 부서 삭제 및 실제 삭제 건수 확인
+        try {
+            // 사전 검증 이후 다른 요청이 먼저 삭제한 경우
+            if (departmentRepository.deleteDepartmentById(id) == 0) {
+                throw new NoSuchElementException(DEPARTMENT_NOT_FOUND);
+            }
+        } catch (DataIntegrityViolationException e) {
+            // 사전 검증 이후 직원이 배정된 경우
+            if (isEmployeeDepartmentViolation(e)) {
+                throw new IllegalArgumentException(DEPARTMENT_IN_USE, e);
+            }
+            throw e;
+        }
+    }
+
     // DB 제약조건 위반이 부서 이름 중복에 해당하는지 확인
     private boolean isDuplicateDepartmentName(Throwable e) {
 
@@ -202,6 +237,24 @@ public class DepartmentServiceImpl implements DepartmentService {
             cause = cause.getCause();
         }
 
+        return false;
+    }
+
+    // DB 제약조건 위반이 소속 직원의 부서 참조에 해당하는지 확인
+    private boolean isEmployeeDepartmentViolation(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                && FOREIGN_KEY_VIOLATION_CODE.equals(violation.getSQLState())) {
+                if (EMPLOYEE_DEPARTMENT_FK.equalsIgnoreCase(violation.getConstraintName())) {
+                    return true;
+                }
+
+                // 로컬 H2에서는 Hibernate가 FK 이름을 자동 생성한다.
+                String message = violation.getSQLException().getMessage();
+                return message != null && message.toUpperCase(Locale.ROOT)
+                    .contains("EMPLOYEES FOREIGN KEY(DEPARTMENT_ID) REFERENCES");
+            }
+        }
         return false;
     }
 }
