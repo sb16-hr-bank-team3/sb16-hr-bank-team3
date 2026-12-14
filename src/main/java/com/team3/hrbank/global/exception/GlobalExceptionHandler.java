@@ -11,6 +11,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -29,13 +30,15 @@ public class GlobalExceptionHandler {
      * MethodArgumentTypeMismatchException: 경로/파라미터 타입이 맞지 않음 (예: /api/employees/abc)
      * HttpMessageNotReadableException: 요청 본문 JSON을 읽을 수 없음 (예: 깨진 JSON, 잘못된 날짜)
      * MissingServletRequestPartException: multipart 요청에 필요한 파트가 없음
+     * MaxUploadSizeExceededException: 업로드 파일이 허용 크기를 넘음
      */
     @ExceptionHandler({
         IllegalArgumentException.class,
         MethodArgumentNotValidException.class,
         MethodArgumentTypeMismatchException.class,
         HttpMessageNotReadableException.class,
-        MissingServletRequestPartException.class
+        MissingServletRequestPartException.class,
+        MaxUploadSizeExceededException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
         return buildResponse(HttpStatus.BAD_REQUEST, e);
