@@ -51,7 +51,7 @@ public class DepartmentServiceImpl implements DepartmentService {
     public DepartmentDto create(DepartmentCreateRequest request) {
 
         // 1. 부서 이름 앞뒤 공백 제거
-        String name = request.name().trim();
+        String name = validateDepartmentName(request.name());
 
         // 2. 부서 이름 중복 검증 (대소문자 구분 없이)
         if (departmentRepository.existsByNameIgnoreCase(name)) {
@@ -106,7 +106,7 @@ public class DepartmentServiceImpl implements DepartmentService {
         // 2. 부서 이름 변경 여부 및 중복 검증
         if (request.name() != null) {
 
-            String name = request.name().trim();
+            String name = validateDepartmentName(request.name());
 
             // 이름이 변경된 경우 자기 자신을 제외한 중복 검증
             if (!name.equals(department.getName())
@@ -219,28 +219,34 @@ public class DepartmentServiceImpl implements DepartmentService {
         }
     }
 
-    // DB 제약조건 위반이 부서 이름 중복에 해당하는지 확인
-    private boolean isDuplicateDepartmentName(Throwable e) {
+    private String validateDepartmentName(String rawName) {
+        String name = rawName.trim();
+        if (name.codePoints().allMatch(c -> Character.isWhitespace(c)
+            || Character.isSpaceChar(c) || Character.getType(c) == Character.FORMAT)) {
+            throw new IllegalArgumentException("부서 이름은 필수입니다.");
+        }
+        return name;
+    }
 
-        Throwable cause = e;
-
-        while (cause != null) {
-
-            if (cause instanceof ConstraintViolationException violation) {
-
-                String constraintName = violation.getConstraintName();
-
-                // PostgreSQL UNIQUE 위반 코드 및 부서명 제약조건 확인
-                return UNIQUE_VIOLATION_CODE.equals(violation.getSQLState())
-                    && (
-                        DEPARTMENT_NAME_CONSTRAINT.equals(constraintName)
-                            || DEPARTMENT_NAME_CI_CONSTRAINT.equals(constraintName)
-                    );
+    private boolean isDuplicateDepartmentName(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                && UNIQUE_VIOLATION_CODE.equals(violation.getSQLState())) {
+                String constraint = violation.getConstraintName();
+                if (DEPARTMENT_NAME_CONSTRAINT.equalsIgnoreCase(constraint)
+                    || DEPARTMENT_NAME_CI_CONSTRAINT.equalsIgnoreCase(constraint)) {
+                    return true;
+                }
             }
 
-            cause = cause.getCause();
+            // H2는 제약조건 이름 뒤에 인덱스 정보까지 포함한다.
+            if (cause instanceof SQLException sql && UNIQUE_VIOLATION_CODE.equals(sql.getSQLState())
+                && sql.getClass().getName().startsWith("org.h2.") && sql.getMessage() != null) {
+                String message = sql.getMessage().toUpperCase(Locale.ROOT);
+                return message.contains("\"PUBLIC.UK_DEPARTMENTS_NAME INDEX ")
+                    || message.contains("\"PUBLIC.UK_DEPARTMENTS_NAME_CI ON ");
+            }
         }
-
         return false;
     }
 
