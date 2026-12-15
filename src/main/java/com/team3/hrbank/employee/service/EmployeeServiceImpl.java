@@ -29,6 +29,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import javax.imageio.stream.ImageInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -85,10 +89,11 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     @Transactional
     public EmployeeDto create(EmployeeCreateRequest request, MultipartFile profile, String ipAddress) {
-        // 1. 이메일 중복 확인(대소문자 구분 X)
+        // 1. 이메일 중복 확인(대소문자 구분 X), 입사일 확인
         if (employeeRepository.existsByEmailIgnoreCase(request.email())) {
             throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
         }
+        validateHireDate(request.hireDate());
 
         // 2. 부서 조회
         Department department = departmentRepository.findById(request.departmentId())
@@ -349,10 +354,11 @@ public class EmployeeServiceImpl implements EmployeeService {
         // 2. 부서 존재 여부 검증
         Department department = departmentRepository.findById(request.departmentId())
             .orElseThrow(() -> new NoSuchElementException("부서를 찾을 수 없습니다."));
-        // 3. 본인 제외 이메일 중복 검증
+        // 3. 본인 제외 이메일 중복 검증, 입사일 확인
         if (employeeRepository.existsByEmailIgnoreCaseAndIdNot(request.email(), id)) {
             throw new IllegalArgumentException("이미 사용 중인 이메일 입니다.");
         }
+        validateHireDate(request.hireDate());
 
         // 4. 수정 전 값 복사 (스냅샷)
         Map<String, String> before = snapshot(employee);
@@ -473,8 +479,28 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (contentType == null || !contentType.startsWith("image/")) {
             throw new IllegalArgumentException("이미지 형태가 아닙니다.");
         }
+        validateImageContent(profile);
 
         return fileService.save(profile);
+    }
+
+    // 입사일 최소값 확인 (조회 기본 범위가 1900-01-01부터라 그 이전 직원은 목록, 직원 수, 추이에서 빠짐)
+    private void validateHireDate(LocalDate hireDate) {
+        if (hireDate.isBefore(MIN_HIRE_DATE)) {
+            throw new IllegalArgumentException("입사일은 1900-01-01 이후여야 합니다.");
+        }
+    }
+
+    // 실제 파일 내용이 이미지인지 확인 (확장자나 Content-Type만 바꾼 파일 거절)
+    private void validateImageContent(MultipartFile profile) {
+        try (InputStream raw = profile.getInputStream();
+             ImageInputStream input = ImageIO.createImageInputStream(raw)) {
+            if (input == null || !ImageIO.getImageReaders(input).hasNext()) {
+                throw new IllegalArgumentException("이미지 형태가 아닙니다.");
+            }
+        } catch (IOException e) {
+            throw new IllegalArgumentException("이미지 파일을 읽을 수 없습니다.");
+        }
     }
 
     // 등록 이력: 모든 항목이 "없음 -> 등록값"
